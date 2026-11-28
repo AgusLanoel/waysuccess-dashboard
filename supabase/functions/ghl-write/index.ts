@@ -4,6 +4,7 @@
 // Protegida con x-sync-key. Body: { ops: [{ method: "PUT"|"POST", path, body }] }. Devuelve el status y la respuesta de cada una.
 // "$contact" en el body de una op se reemplaza por el id del contacto devuelto por el último /contacts/upsert.
 // Notas: GET/POST /contacts/{id}/notes y /calendars/appointments/{id}/notes (solo agregan, no pisan nada); lectura GET /contacts/{id}/appointments.
+// Lectura GET /opportunities/{id} (para leer antes/después de un PUT que solo manda customFields).
 // DELETE /contacts/{id}: solo ids listados en public.ghl_borrar_contactos (con respaldo); marca borrado_at y la respuesta.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -13,7 +14,7 @@ const LOC = Deno.env.get("GHL_LOCATION_ID")!;
 const H = { Authorization: `Bearer ${GHL}`, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" };
 const API = "https://services.leadconnectorhq.com";
 const allowed = (m: string, p: string) =>
-  (m === "PUT" && /^\/opportunities\/[A-Za-z0-9]+$/.test(p)) || (m === "POST" && p === "/opportunities/") ||
+  ((m === "PUT" || m === "GET") && /^\/opportunities\/[A-Za-z0-9]+$/.test(p)) || (m === "POST" && p === "/opportunities/") ||
   (m === "POST" && p === "/contacts/upsert") || (m === "GET" && p === `/locations/${LOC}/customFields?model=contact`) ||
   (m === "GET" && /^\/users\/[A-Za-z0-9]+$/.test(p)) ||
   ((m === "GET" || m === "POST") && /^\/contacts\/[A-Za-z0-9]+\/notes$/.test(p)) ||
