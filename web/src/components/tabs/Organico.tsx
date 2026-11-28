@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { money, num, pct, ratio } from "../../lib/format";
 import { ghlContacto } from "../ui";
 import { OrganicoIG, nombrePiezaIG, type PiezaIG } from "./OrganicoIG";
 import { OrganicoFormatos, type ComentF } from "./OrganicoFormatos";
 import { OrganicoAutomatizaciones } from "./OrganicoAutomatizaciones";
+import { AgendasCalificadas } from "../AgendasCalificadas";
 
 // Pestaña Orgánico (26-11, solo owners): el "Ads Manager" del contenido. Qué pieza (reel, carrusel, historia, bio,
 // automatización de ManyChat) trajo cada contacto, agenda, asistencia y venta. Se arma con los UTM que GHL guarda en
@@ -15,6 +16,7 @@ type Modelo = "primero" | "ultimo" | "mitad";
 interface Fila { pieza: string; tipo: string; contactos: number; agendas: number; calificadas: number; asistencias: number; ventas: number; cash: number; clics: number; views: number | null; recuperados: number; toques_previos: number }
 interface Contacto { contact_id: string; creado: string; nombre: string | null; email: string | null; telefono: string | null; pieza_primera: string; pieza_ultima: string; slug: string | null; medio: string; facturacion: string | null; en_cohorte: boolean; agendo: boolean; asistio: boolean; califica: boolean; ventas: number; cobrado: number; pieza_original: string | null; recuperado: boolean; confianza: string | null; toque_previo: string | null }
 interface Link { slug: string; pieza_id: string; automatizacion: string | null; destino: string; clics: number; ultimo_clic: string | null; contactos: number }
+interface Seg { cuenta: string; nuevos: number | null; dias_con_dato: number; total: number | null; total_dia: string | null }
 interface Conex { whop_ultimo: { ok: boolean; detalle: string; at: string } | null; whop_ok: number; ig_ultimo: { ok: boolean; at: string } | null; pagos: number; pagos_sin_cruzar: number; clics: number; toques_ig: number }
 
 const MODELOS: [Modelo, string][] = [["primero", "Primer contacto"], ["ultimo", "Último contacto"], ["mitad", "50/50"]];
@@ -53,7 +55,8 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
   const [vista, setVista] = useState<"reel" | "post" | "historia" | "tabla">("reel");
   const [recarga, setRecarga] = useState(0);
   const [coment, setComent] = useState<Map<string, ComentF>>(new Map());
-  const nombrePieza = (p: string) => (p === "sin-pieza" ? "Sin pieza identificada" : nombrePiezaIG(p, piezas));
+  const [segs, setSegs] = useState<Seg[]>([]);
+  const nombrePieza = useCallback((p: string) => (p === "sin-pieza" ? "Sin pieza identificada" : nombrePiezaIG(p, piezas)), [piezas]);
 
   useEffect(() => {
     let vivo = true;
@@ -66,7 +69,8 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
       supabase.rpc("org_conexiones"),
       supabase.from("org_piezas").select("id, tipo, titulo, permalink, thumbnail_url, publicado_at, views, alcance, guardados, compartidos, likes, comentarios, caption"),
       supabase.rpc("org_comentarios_piezas"),
-    ]).then(([r, b, l, c, p, k]) => {
+      supabase.rpc("org_ig_seguidores_resumen", { desde: from, hasta: to }),
+    ]).then(([r, b, l, c, p, k, sg]) => {
       if (!vivo) return;
       const e = r.error ?? b.error ?? l.error ?? c.error;
       if (e) setErr(e.message);
@@ -76,6 +80,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
       setConex((c.data as Conex) ?? null);
       setPiezas(new Map(((p.data ?? []) as PiezaIG[]).map((x) => [x.id, x])));
       setComent(new Map(((k.data ?? []) as ComentF[]).map((x) => [x.pieza_id, { ...x, comentarios: +x.comentarios, con_palabra: +x.con_palabra, personas_palabra: +x.personas_palabra }])));
+      setSegs(((sg.data ?? []) as Seg[]).map((x) => ({ ...x, nuevos: x.nuevos == null ? null : +x.nuevos, dias_con_dato: +x.dias_con_dato, total: x.total == null ? null : +x.total })));
       setLoading(false);
     });
     return () => { vivo = false; };
@@ -145,6 +150,18 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
             <div className="kpi"><div className="kpi-label">Vistas</div><div className="kpi-value">{compacto(c.views)}</div><div className="kpi-sub">{num(c.n)} publicaciones · {num(c.reels)} reels</div></div>
             <div className="kpi"><div className="kpi-label">Alcance</div><div className="kpi-value">{compacto(c.alcance)}</div><div className="kpi-sub">cuentas únicas</div></div>
             <div className="kpi"><div className="kpi-label">Guardados + compartidos</div><div className="kpi-value">{compacto(c.guardados + c.compartidos)}</div><div className="kpi-sub">{compacto(c.guardados)} guardados · {compacto(c.compartidos)} compartidos</div></div>
+            {/* 28-11: seguidores ganados en el período (Graph API follower_count, foto diaria en org_ig_seguidores) */}
+            {(segs.length ? segs : [null]).map((sg, i) => {
+              const conDato = !!sg && sg.dias_con_dato > 0;
+              const porMil = conDato && c.views ? ((sg!.nuevos ?? 0) / c.views) * 1000 : null;
+              return (
+                <div key={sg?.cuenta ?? i} className="kpi">
+                  <div className="kpi-label">Seguidores nuevos{segs.length > 1 ? ` · @${sg!.cuenta}` : ""}</div>
+                  <div className="kpi-value">{conDato ? `+${compacto(sg!.nuevos)}` : "—"}</div>
+                  <div className="kpi-sub">{sg?.total != null ? `${compacto(sg.total)} seguidores totales hoy` : "Sin datos de Instagram"}{conDato ? (porMil != null ? ` · ${porMil.toFixed(1).replace(".", ",")} por cada 1.000 vistas` : "") : sg ? " · Meta publica el día con 1–2 días de demora" : ""}</div>
+                </div>
+              );
+            })}
             <div className="kpi destacado"><div className="kpi-label">Cobrado por 1.000 vistas</div><div className="kpi-value">{c.porMilCash == null ? "—" : money(c.porMilCash)}</div><div className="kpi-sub">{c.porMilContactos == null ? "" : `${c.porMilContactos.toFixed(2).replace(".", ",")} contactos por 1.000 vistas`}</div></div>
           </div>
         </section>
@@ -161,6 +178,12 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
           </div>
         </section>
       </div>
+
+      {/* 28-11 (dueño): la misma lista de Ads, solo con las agendas orgánicas del período + la pieza atribuida */}
+      <AgendasCalificadas from={from} to={to} reloadKey={reloadKey} origen="organico" nombrePieza={nombrePieza}
+        celdaPieza={(id) => (
+          <div className="agendas-pieza">{nombrePieza(id)}{piezas.get(id)?.permalink && <div><a href={piezas.get(id)!.permalink!} target="_blank" rel="noreferrer">Ver en Instagram</a></div>}</div>
+        )} />
 
       <section className="card table-card">
         <div className="table-head">

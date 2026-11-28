@@ -1,6 +1,8 @@
 // 01-11-2026: lista de agendas calificadas del período (reemplaza los gráficos por día en Ads).
 // Misma regla que el KPI: primera agenda calificada por persona, solo tráfico pago, día en hora del Pacífico.
-import { useEffect, useMemo, useState } from "react";
+// 28-11: el mismo componente sirve a Orgánico (origen="organico" → RPC agendas_organicas, misma regla que la tarjeta
+// "Agendas" de Orgánico), con la columna Pieza y el selector Calificadas / Todas.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 
 interface Row {
@@ -8,7 +10,7 @@ interface Row {
   agendada_at: string;
   llamada_at: string | null;
   estado: string | null;
-  tipo: "DFY" | "JessiK";
+  tipo: "DFY" | "JessiK" | "No calificada";
   nombre: string | null;
   email: string | null;
   phone: string | null;
@@ -19,12 +21,15 @@ interface Row {
   utm_campaign: string | null;
   utm_content: string | null;
   timezone: string | null;
+  pieza?: string | null;
 }
+
+type Col = [string, (r: Row) => string, string?];
 
 const fecha = (s: string | null) =>
   s ? new Date(s).toLocaleString("es-AR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
-const COLS: [string, (r: Row) => string, string?][] = [
+const COLS: Col[] = [
   ["Agendó", (r) => fecha(r.agendada_at)],
   ["Nombre", (r) => r.nombre ?? "—", "name"],
   ["Tipo", (r) => r.tipo],
@@ -40,17 +45,36 @@ const COLS: [string, (r: Row) => string, string?][] = [
   ["Zona horaria", (r) => r.timezone ?? "—"],
 ];
 
-export function AgendasCalificadas({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
+const TIPO_CLS: Record<string, string> = { DFY: "t-dfy", JessiK: "t-jessik", "No calificada": "t-nocal" };
+
+interface Props {
+  from: string;
+  to: string;
+  reloadKey: number;
+  /** "ads" (por defecto) = agendas pagas; "organico" = agendas orgánicas con su pieza */
+  origen?: "ads" | "organico";
+  /** Nombre legible de la pieza (solo Orgánico) */
+  nombrePieza?: (id: string) => string;
+  /** Contenido de la celda Pieza (nombre + link a Instagram si existe) */
+  celdaPieza?: (id: string) => ReactNode;
+}
+
+export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombrePieza, celdaPieza }: Props) {
+  const org = origen === "organico";
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [todas, setTodas] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setRows([]); // no dejar la lista del período anterior mientras carga el nuevo
-    supabase.rpc("agendas_calificadas", { p_from: from, p_to: to }).then(({ data, error }) => {
+    const req = org
+      ? supabase.rpc("agendas_organicas", { p_from: from, p_to: to, p_todas: todas })
+      : supabase.rpc("agendas_calificadas", { p_from: from, p_to: to });
+    req.then(({ data, error }) => {
       if (!alive) return;
       setErr(error?.message ?? null);
       setRows((data ?? []) as Row[]);
@@ -59,44 +83,62 @@ export function AgendasCalificadas({ from, to, reloadKey }: { from: string; to: 
     return () => {
       alive = false;
     };
-  }, [from, to, reloadKey]);
+  }, [from, to, reloadKey, org, todas]);
+
+  const cols = useMemo<Col[]>(() => {
+    if (!org) return COLS;
+    const pieza: Col = ["Pieza", (r) => (r.pieza ? (nombrePieza ? nombrePieza(r.pieza) : r.pieza) : "—"), "name"];
+    return [...COLS.slice(0, 3), pieza, ...COLS.slice(3)];
+  }, [org, nombrePieza]);
 
   const visible = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? rows.filter((r) => COLS.some(([, get]) => get(r).toLowerCase().includes(t))) : rows;
-  }, [rows, q]);
+    return t ? rows.filter((r) => cols.some(([, get]) => get(r).toLowerCase().includes(t))) : rows;
+  }, [rows, q, cols]);
 
   const dfy = rows.filter((r) => r.tipo === "DFY").length;
+  const jessik = rows.filter((r) => r.tipo === "JessiK").length;
+  const nocal = rows.length - dfy - jessik;
 
   return (
     <section className="card table-card agendas-card" aria-busy={loading}>
       <div className="table-head">
         <div className="agendas-title">
-          <span className="chart-title">Agendas calificadas</span>
+          <span className="chart-title">{org && todas ? "Agendas orgánicas" : org ? "Agendas calificadas orgánicas" : "Agendas calificadas"}</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{dfy} DFY · {rows.length - dfy} JessiK</span>
+          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}</span>
         </div>
-        <input className="search" type="search" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="agendas-ctrl">
+          {org && (
+            <div className="seg" role="tablist" aria-label="Qué agendas">
+              <button role="tab" aria-selected={!todas} className={!todas ? "on" : ""} onClick={() => setTodas(false)}>Calificadas</button>
+              <button role="tab" aria-selected={todas} className={todas ? "on" : ""} onClick={() => setTodas(true)}>Todas</button>
+            </div>
+          )}
+          <input className="search" type="search" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
       </div>
       {err && <p className="error">Error: {err}</p>}
       <div className="table-wrap agendas-wrap">
         <table className="agendas">
           <thead>
-            <tr>{COLS.map(([l, , cls]) => <th key={l} className={cls}>{l}</th>)}</tr>
+            <tr>{cols.map(([l, , cls]) => <th key={l} className={cls}>{l}</th>)}</tr>
           </thead>
           <tbody>
             {visible.map((r) => (
               <tr key={r.contact_id}>
-                {COLS.map(([l, get, cls]) => (
+                {cols.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
-                    {l === "Tipo" ? <span className={`tipo ${r.tipo === "DFY" ? "t-dfy" : "t-jessik"}`}>{r.tipo}</span> : get(r)}
+                    {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
+                      : l === "Pieza" && r.pieza && celdaPieza ? celdaPieza(r.pieza)
+                      : get(r)}
                   </td>
                 ))}
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={COLS.length} className="empty">{loading ? "Cargando…" : "Sin agendas calificadas en este período."}</td>
+                <td colSpan={cols.length} className="empty">{loading ? "Cargando…" : org ? "Sin agendas orgánicas en este período." : "Sin agendas calificadas en este período."}</td>
               </tr>
             )}
           </tbody>
