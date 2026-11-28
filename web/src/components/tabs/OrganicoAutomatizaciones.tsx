@@ -4,7 +4,8 @@ import { money, num, pct, ratio } from "../../lib/format";
 import { nombrePiezaIG, type PiezaIG } from "./OrganicoIG";
 
 // 28-11: métricas tipo ManyChat de las automatizaciones de IG + A/B testing.
-// Embudo: comentarios con palabra → aperturas → tocaron el botón → links → clics (CTR) → quiz → agendas → calificadas → cierres.
+// Embudo: comentarios con palabra → aperturas → tocaron el botón → links → clics (CTR) → quiz → calificados (el quiz les mostró
+// el calendario) → recuperados (DM a los 30 min sin agendar, ig-respuestas) → agendas → calificadas → cierres.
 // Arriba del embudo por fecha del DM de apertura; agendas/calificadas/cierres con las MISMAS reglas que el Resumen
 // (org_base_base: 1ra agenda calificada por fecha de reserva, 1ra asistencia, cierres por fecha de cierre).
 // Los tests los crea y arranca el dueño desde acá; ninguno arranca solo.
@@ -12,7 +13,7 @@ import { nombrePiezaIG, type PiezaIG } from "./OrganicoIG";
 interface Fila {
   clave: string; comentarios: number; personas_coment: number; aperturas: number; fallidas: number; reemplazadas: number; personas: number; repetidos: number;
   toques: number; links: number; link_fallidos: number; clics: number; clics_total: number; quiz_empezo: number; quiz_completo: number; calendario: number;
-  agendas: number; calificadas: number; ventas: number; cobrado: number; seg_apertura: number | null; seg_link: number | null; errores: Record<string, number>;
+  agendas: number; calificadas: number; ventas: number; cobrado: number; seg_apertura: number | null; seg_link: number | null; errores: Record<string, number>; recuperados: number; recup_agendas: number;
 }
 interface Variante { id: number; letra: string; nombre: string | null; mensaje_apertura: string | null; boton_apertura: string | null; mensaje: string | null; boton_link: string | null; destino: string | null; peso: number; asignados: number }
 interface Test { id: number; automatizacion_id: number; automatizacion: string; nombre: string; metrica: "toque" | "clic" | "agenda"; estado: "borrador" | "corriendo" | "pausado" | "cerrado"; iniciado_at: string | null; cerrado_at: string | null; ganadora_id: number | null; variantes: Variante[] }
@@ -21,7 +22,7 @@ interface AutoMin { id: number; nombre: string; activa: boolean; recordatorio_ac
 interface Alerta { dia: string; intentos: number; fallidas: number; pct: number }
 
 type Por = "auto" | "pieza" | "saludo";
-const NUMS: (keyof Fila)[] = ["comentarios", "personas_coment", "aperturas", "fallidas", "reemplazadas", "personas", "repetidos", "toques", "links", "link_fallidos", "clics", "clics_total", "quiz_empezo", "quiz_completo", "calendario", "agendas", "calificadas", "ventas", "cobrado"];
+const NUMS: (keyof Fila)[] = ["comentarios", "personas_coment", "aperturas", "fallidas", "reemplazadas", "personas", "repetidos", "toques", "links", "link_fallidos", "clics", "clics_total", "quiz_empezo", "quiz_completo", "calendario", "agendas", "calificadas", "ventas", "cobrado", "recuperados", "recup_agendas"];
 const SALUDO: Record<string, string> = { nombre_api: "Nombre del perfil", nombre_usuario: "Nombre sacado del usuario", sin_nombre: "Sin nombre (¡Hola!)", arroba: "@usuario", "sin dato": "Sin dato" };
 const METRICA: Record<Test["metrica"], string> = { toque: "Tocaron el botón ÷ aperturas", clic: "Clics en el link ÷ aperturas", agenda: "Agendas ÷ aperturas" };
 const ESTADO: Record<Test["estado"], string> = { borrador: "Borrador", corriendo: "Corriendo", pausado: "Pausado", cerrado: "Cerrado" };
@@ -86,8 +87,10 @@ function EmbudoCard({ f, titulo, thumb, link }: { f: Fila; titulo: string; thumb
         <Paso label="Tocaron" n={f.toques} base={efectivas} max={max} />
         <Paso label="Links" n={f.links} base={f.toques} max={max} />
         <Paso label="Clics" n={f.clics} base={f.links} max={max} nota={f.clics_total > f.clics ? `· ${num(f.clics_total)} en total` : ""} />
-        <Paso label="Quiz completo" n={f.quiz_completo} base={f.clics} max={max} nota={f.calendario ? `· ${num(f.calendario)} abrieron calendario` : ""} />
-        <Paso label="Agendas" n={f.agendas} base={f.clics} max={max} />
+        <Paso label="Quiz completo" n={f.quiz_completo} base={f.clics} max={max} />
+        <Paso label="Calificados" n={f.calendario} base={f.quiz_completo} max={max} />
+        <Paso label="Recuperados" n={f.recuperados} base={f.calendario} max={max} nota={f.recup_agendas ? `· ${num(f.recup_agendas)} agendaron` : ""} />
+        <Paso label="Agendas" n={f.agendas} base={f.calendario || f.clics} max={max} />
         <Paso label="Calificadas" n={f.calificadas} base={f.agendas} max={max} />
         <Paso label="Cierres" n={f.ventas} base={f.calificadas} max={max} nota={f.cobrado ? `· ${money(f.cobrado)}` : ""} />
       </ul>
@@ -307,7 +310,7 @@ export function OrganicoAutomatizaciones({ from, to, reloadKey, piezas }: { from
           {([["aperturas", "Más aperturas"], ["ctr", "Mejor CTR"], ["agendas", "Más agendas"]] as const).map(([k, l]) => <button key={k} className={orden === k ? "on" : ""} onClick={() => setOrden(k)}>{l}</button>)}
         </div>}
       </div>
-      <p className="muted small">Comentarios y DMs por fecha de la apertura; agendas, calificadas y cierres con las mismas reglas que el Resumen. Tap rate = tocaron el botón ÷ aperturas · CTR = abrieron su link ÷ links enviados.</p>
+      <p className="muted small">Comentarios y DMs por fecha de la apertura; agendas, calificadas y cierres con las mismas reglas que el Resumen. Calificados = el quiz les mostró el calendario; Recuperados = DM a los 30 min sin agendar. Tap rate = tocaron el botón ÷ aperturas · CTR = abrieron su link ÷ links enviados.</p>
       <div className="auto-grid ae-grid" aria-busy={loading}>
         {ordenadas.map((f) => {
           const p = por === "pieza" ? piezas.get(f.clave) : undefined;

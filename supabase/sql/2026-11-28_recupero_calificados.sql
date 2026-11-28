@@ -1,0 +1,7 @@
+-- 28-11 aplicado en Supabase (migraciones org_recupero_calificados, org_recupero_interruptor, org_recupero_candidatos_prueba).
+-- org_mensajes + recupero_at / recupero_error / recupero_calendario_at; org_automatizaciones + recupero_activo (interruptor).
+-- rpc org_recupero_candidatos(p_prueba boolean default false) (solo service_role): link enviado, quiz "calendario" con
+--   utm_term = slug hace 30 min–23 h, sin "agendo" (por slug o misma sesión) ni contacto GHL del slug/pieza con cita después,
+--   y la persona nunca recibió un recupero. La ventana de 24 h la valida ig-respuestas (último mensaje suyo / respondio_at).
+-- org_auto_embudo(desde, hasta, p_por): + recuperados, recup_agendas (quiz "agendo" con el slug después del recupero).
+-- Definiciones vivas: select pg_get_functiondef('public.org_recupero_candidatos'::regproc);

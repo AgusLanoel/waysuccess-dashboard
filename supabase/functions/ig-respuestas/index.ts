@@ -10,6 +10,10 @@
 //   nombre de pila (el perfil suele traer name después de que la persona respondió). Recordatorio único opcional
 //   (org_automatizaciones.recordatorio_activo, apagado por defecto) SOLO para aperturas por DM/historia: a un
 //   comentario Meta permite un solo mensaje privado hasta que la persona responda.
+// - 28-11 RECUPERO: calificado por el quiz (evento "calendario" con utm_term = su slug) que a los 30 min no agendó y
+//   cuya última interacción con nosotros (su último mensaje) es de hace < 24 h → UN DM con el mismo link /l/<slug>.
+//   Candidatos: rpc org_recupero_candidatos() (una vez por persona). Registro en org_mensajes.recupero_at / recupero_error.
+//   Interruptor: org_automatizaciones.recupero_activo. Body {"recupero_dry": true} → lista candidatos y texto, no manda.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -70,6 +74,48 @@ async function textosDe(autoId: number, varianteId: number | null, cache: Map<st
 }
 const corto = (t: string) => { if (t.length <= 20) return t; const c = t.slice(0, 20); return (c.lastIndexOf(" ") > 8 ? c.slice(0, c.lastIndexOf(" ")) : c).replace(/[,\s]+$/, ""); };
 
+// recupero: texto con el nombre de pila (lógica v15); sin nombre arranca con "Tus…"
+export function textoRecupero(nombre: string, link: string) {
+  const cuerpo = "tus 30 guiones ya están listos 🙌 Solo falta elegir el horario para entregártelos 👇";
+  return `${nombre ? `${nombre}, ${cuerpo}` : cuerpo.charAt(0).toUpperCase() + cuerpo.slice(1)}\n${link}`;
+}
+// último mensaje de la persona en el DM (ms), para respetar la ventana de 24 h de Meta
+async function ultimoSuyo(t: string, igsid: string): Promise<number | null> {
+  try {
+    const r = await fetch(`${base(t)}/${cuenta(t)}/conversations?platform=instagram&user_id=${igsid}&fields=messages.limit(20){from,created_time}`, { headers: { Authorization: `Bearer ${t}` } });
+    const j: any = await r.json().catch(() => ({}));
+    if (j.error) return null;
+    let ult = 0;
+    for (const c of j.data ?? []) for (const m of c.messages?.data ?? []) if (String(m.from?.id ?? "") === igsid) ult = Math.max(ult, Date.parse(m.created_time));
+    return ult || null;
+  } catch { return null; }
+}
+async function recuperar(t: string, dry: boolean) {
+  const { data: cands, error } = await sb.rpc("org_recupero_candidatos", { p_prueba: dry });
+  if (error) return { error: error.message };
+  const out: any[] = [];
+  for (const c of (cands as any[]) ?? []) {
+    const api = await ultimoSuyo(t, String(c.ig_sender));
+    const ult = Math.max(api ?? 0, c.respondio_at ? Date.parse(c.respondio_at) : 0);
+    const dentro = ult > 0 && Date.now() - ult < 23.5 * 3600e3;
+    if (!dentro) { out.push({ usuario: c.username, slug: c.slug, omitido: "fuera de la ventana de 24 h", ultimo: ult ? new Date(ult).toISOString() : null }); continue; }
+    const sal = await nombrePaso2(t, String(c.ig_sender), c.username ?? null);
+    const texto = textoRecupero(sal.nombre, LINK + c.slug);
+    if (dry) { out.push({ usuario: c.username, slug: c.slug, ultimo: new Date(ult).toISOString(), texto }); continue; }
+    // candado: una sola vez (recupero_at se marca antes de mandar)
+    const { data: tomado } = await sb.from("org_mensajes").update({ recupero_at: new Date().toISOString(), recupero_calendario_at: c.calendario_at }).eq("id", c.id).is("recupero_at", null).select("id");
+    if (!tomado?.length) continue;
+    let err: string | null = null;
+    try { await enviar(t, { recipient: { id: String(c.ig_sender) }, message: { text: texto } }); }
+    catch (e) { err = String(e).slice(0, 300); }
+    if (err) await sb.from("org_mensajes").update({ recupero_at: null, recupero_error: err }).eq("id", c.id);
+    out.push({ usuario: c.username, slug: c.slug, enviado: !err, error: err });
+  }
+  const env = out.filter((x) => x.enviado);
+  if (!dry && out.some((x) => "enviado" in x)) await sb.from("org_webhook_log").insert({ fuente: "ig-respuestas", ok: !out.some((x) => x.error), detalle: `recupero: ${out.filter((x) => "enviado" in x).map((x) => `${x.usuario}${x.error ? " ✗ " + x.error : ""}`).join(", ")}`.slice(0, 200) });
+  return { candidatos: out, enviados: env.length };
+}
+
 Deno.serve(async (req) => {
   const { data: ok } = await sb.rpc("check_sync_key", { k: req.headers.get("x-sync-key") });
   if (!ok) return new Response("no", { status: 401 });
@@ -77,9 +123,14 @@ Deno.serve(async (req) => {
   // pendientes: recibieron la apertura en las últimas 24 h (ventana de mensajería de Meta) y todavía no el link
   const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
   const { data: pend } = await sb.from("org_mensajes").select("id, slug, ig_sender, username, enviado_at, automatizacion_id, variante_id, tipo, recordatorio_at").eq("paso", 1).eq("ok", true).not("slug", "is", null).not("ig_sender", "is", null).gte("enviado_at", desde).order("id", { ascending: false });
-  if (!pend?.length) return Response.json({ pendientes: 0 });
-
+  const body = await req.json().catch(() => ({}));
   const t = await token();
+  // recupero de calificados que no agendaron (no depende de que haya pendientes del paso 2)
+  let recupero: unknown = null;
+  try { recupero = await recuperar(t, !!body?.recupero_dry); } catch (e) { recupero = { error: String(e).slice(0, 200) }; }
+  if (body?.recupero_dry) return Response.json({ recupero });
+  if (!pend?.length) return Response.json({ pendientes: 0, recupero });
+
   const masVieja = Math.min(...pend.map((p) => Date.parse(p.enviado_at)));
   const respondio = new Map<string, number>(); // ig id → último mensaje suyo (ms)
   let url: string | null = `${base(t)}/${cuenta(t)}/conversations?platform=instagram&limit=50&fields=updated_time,messages.limit(6){from,created_time}`;
@@ -153,5 +204,5 @@ Deno.serve(async (req) => {
   }
 
   if (enviados.length) await sb.from("org_webhook_log").insert({ fuente: "ig-respuestas", ok: true, detalle: `links: ${enviados.join(", ")}`.slice(0, 200) });
-  return Response.json({ pendientes: pend.length, respondieron: enviados });
+  return Response.json({ pendientes: pend.length, respondieron: enviados, recupero });
 });
