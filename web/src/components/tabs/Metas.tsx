@@ -6,7 +6,7 @@ export function Metas({ d, f, from, to }: { d: DashDatos; f: Filtros; from: stri
   const [verPlan, setVerPlan] = useState(false);
   const m = useMemo(() => metas(d, f, from, to), [d, f, from, to]);
   const cl = useMemo(() => closers(d, f, from, to), [d, f, from, to]);
-  if (!d.tracker.proyecciones) return <div className="vacio">Conectar Tracker para ver este bloque (la hoja Proyecciones solo la ven owner y finanzas).</div>;
+  if (!d.proyecciones) return <div className="vacio">Las metas del plan solo las ven owner y finanzas.</div>;
   const avance = Object.entries(m.metasCloser).map(([c, mc]) => ({
     k: c, real: cl.find((x) => x.closer === c)?.cierres_totales ?? 0, meta: Math.round(prorratear(from < d.desde ? d.desde : from, to, () => mc.cierres) * 10) / 10,
   }));

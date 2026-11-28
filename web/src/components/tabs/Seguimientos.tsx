@@ -55,11 +55,11 @@ export function Seguimientos({ d, f, setCloser }: { d: DashDatos; f: Filtros; se
               </table>
             </div>
           </Panel>
-          <Panel className="lleno" titulo="Top 5 objeciones" fuente="Tracker" extra={<Seg label="Producto" value={prodObj} onChange={setProdObj} options={[["Todos", "Todos"], ["DFY", "DFY"], ["JessiK", "JessiK"]] as const} />}>
+          <Panel className="lleno" titulo="Top 5 objeciones" fuente="GHL" extra={<Seg label="Producto" value={prodObj} onChange={setProdObj} options={[["Todos", "Todos"], ["DFY", "DFY"], ["JessiK", "JessiK"]] as const} />}>
             <div className="grafico">
               <Barras horizontal data={obj.top.map((o) => ({ k: o.objecion, v: o.pct }))} x="k" series={[{ key: "v", label: "% de leads", color: prodObj === "DFY" ? C.dfy : prodObj === "JessiK" ? C.jessik : C.neutro }]} fmt={pct} />
             </div>
-            <p className="nota">{obj.total} leads de la tabla con fila en el Tracker. Hasta que GHL tenga “Motivo de no venta”, sale de las columnas U:AM.</p>
+            <p className="nota">{obj.total} leads de la tabla con motivo cargado en GHL (Motivo de pérdida · Motivo de no venta · Razón de seguimiento).</p>
           </Panel>
         </div>
       </div>

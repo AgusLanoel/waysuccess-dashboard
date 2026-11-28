@@ -62,7 +62,7 @@ function Tabla({ d, f, from, to, setVista }: { d: DashDatos; f: Filtros; from: s
           </tbody>
         </table>
       </div>
-      <p className="nota">Un lead cuenta una vez en agendas, asistencias y ofertas, con su primera llamada. Cierres por fecha de cierre (Won en GHL). Cobrado en seguimiento: fuente Tracker. Ticket = cobrado ÷ cierres totales. Comisión = 3% de lo cobrado.</p>
+      <p className="nota">Un lead cuenta una vez en agendas, asistencias y ofertas, con su primera llamada. Cierres por fecha de cierre (Won en GHL). Todo sale del pipeline de GHL: asistencias y ofertas por entrada a etapa (P1/P3/P5/2da/Cerrado/Ganada), cobrado en seguimiento por los pagos 2do–5to de la oportunidad. Ticket = cobrado ÷ cierres totales. Comisión = 3% de lo cobrado.</p>
     </Panel>
   );
 }

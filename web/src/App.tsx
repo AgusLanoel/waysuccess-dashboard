@@ -219,7 +219,7 @@ export function Dashboard({ email }: { email: string }) {
             {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} style={{ "--c": BASE[k], "--c-claro": escala(BASE[k])[3] } as React.CSSProperties} onClick={() => setTab(k)}><i className="punto" />{l}</button>)}
           </nav>
           <span className="barra-user">
-            <span className="muted" title={`GHL: ${ultima} · Tracker: ${d?.tracker.sincronizado ? new Date(d.tracker.sincronizado).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—"}`}>
+            <span className="muted" title={`GHL: ${ultima}`}>
               {prog ? `${refreshing ? "Actualizando…" : "Listo"} GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : `Actualizado ${ultimaAct ? new Date(ultimaAct).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : ultima}`}
             </span>
             <button className="link" onClick={refresh} disabled={refreshing}>{refreshing ? "Actualizando…" : "Actualizar"}</button>

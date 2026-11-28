@@ -13,26 +13,6 @@ export const ETAPA_CORTA: Record<string, string> = {
   "P5 - Compra este mes": "P5", "P3 - Interés pero no puede ahora": "P3", "P1 - No tiene interés en este momento": "P1",
   "2da Llamada Agenda": "2da llamada", Reserva: "Reserva",
 };
-// [A CONFIRMAR] Mapeo PIF, valor por valor (Plan de pago / Método de cobro de GHL; respaldo: "Modalidad pago" del Tracker).
-// PIF = JessiK pagado el año completo al cierre (contado o financiado). Mes a mes = No PIF. Ambiguo/vacío = Sin clasificar.
-export type ClasePif = "PIF" | "No PIF" | "Sin clasificar";
-export const MAPEO_PIF: { plan: string | null; metodo: string | null; clase: ClasePif; nota: string }[] = [
-  { plan: "Contado", metodo: null, clase: "PIF", nota: "Pago único" },
-  { plan: "Financiera", metodo: null, clase: "PIF", nota: "Año completo con financiera" },
-  { plan: "Cuotas", metodo: "Whop", clase: "Sin clasificar", nota: "\"Cuotas Whop\": ¿año financiado o mes a mes? Espera a Luca" },
-  { plan: "Cuotas", metodo: "Stripe", clase: "Sin clasificar", nota: "Cuotas por Stripe: ¿año financiado o mes a mes?" },
-  { plan: "Cuotas", metodo: "Financiera", clase: "PIF", nota: "Cuotas con financiera: WaySuccess recibe el total" },
-  { plan: "Cuotas", metodo: null, clase: "Sin clasificar", nota: "Cuotas sin método" },
-];
-// Respaldo con la columna "Modalidad pago" del Tracker (texto libre)
-export function pifPorModalidad(m: string | null | undefined): ClasePif {
-  const t = norm(m);
-  if (!t) return "Sin clasificar";
-  if (/mensual|mes a mes|suscrip|mrr/.test(t)) return "No PIF";
-  if (/contado|unico|financiad|financiera/.test(t)) return "PIF";
-  return "Sin clasificar";
-}
-
 // ───────────────────────── Tipos de los datos crudos ─────────────────────────
 export type Producto = "DFY" | "JessiK" | "Sin definir";
 export interface Llamada { id: string; persona: string; contact_id: string | null; fecha: string; inicio: string | null; status: string; closer: string | null; producto: Producto; asistio: boolean; calificada: boolean; oferta: boolean; fuente: string | null; tier: string | null; en_vivo: boolean }
@@ -44,31 +24,19 @@ export interface Opp {
   de_ads: boolean; creada: string | null; contacto_creado: string | null; cambio_etapa: string | null; fuente: string | null; tier: string | null; historico: boolean;
 }
 export interface Agenda { key: string; persona: string; contact_id: string | null; fecha: string; producto: Producto; fuente: string | null; closer: string | null; tier: string | null }
-export interface TrackerLlamada {
-  fila: number; persona: string; fecha: string | null; nombre: string; email: string | null; industria: string | null; facturacion: string | null; mes: string | null;
-  ingreso: string | null; closer: string | null; setter: string | null; pais: string | null; estado: string | null; origen: string | null; producto: string | null;
-  campana: string | null; tier: string | null; estado_llamada: string | null; asistencia_calificada: string | null; oferta: string | null; resultado: string | null;
-  bono: string | null; modalidad: string | null; vendido: number | string | null; cobrado: number | string | null; periodo: string | null;
-  fecha_primer_pago: string | null; ciclo_asistencia: string | null; objeciones: string[];
-  numero?: string | null; cal_agenda?: string | null; notas?: string | null; cobranzas?: string | number | null;
-}
-// Hoja "Cierres — Clientes" del Tracker: una fila = un cierre (bloque FECHA…FILA)
-export interface CierreTracker {
-  fila: number; fecha: string | null; tipo: string | null; cliente: string; email: string | null; telefono: string | null; closer: string | null;
-  producto: string | null; fuente: string | null; vendido: number | string | null; cobrado: number | string | null; fecha_original: string | null;
-  modalidad: string | null; pais: string | null; notas: string | null; fila_llamadas: string | null;
-}
-export interface GeoValidada { fila_llamadas: string; pais: string | null; estado: string | null; ciudad: string | null }
-export interface Cobro {
-  fila: number; fecha: string | null; fecha_raw: string | null; cliente: string | null; email: string | null; fila_llamadas: string | null; closer: string | null;
-  fuente: string | null; producto: string | null; tipo: string | null; cobrado: number | null; vendido_nuevo: number | null; observacion: string | null;
-  cobrado_al_cierre: number | null; vendido_original: number | null; cobrado_acumulado: number | null; excedente: number | null; tier: string | null; industria: string | null;
+// Pago posterior al cierre (GHL, oportunidad Ganada: "Fecha/Monto del 2do…5to Pago" + "Estado cuota N").
+// cobrado = la fecha ya pasó, hay monto y la cuota no figura Pendiente/Vencida/Fallida (lo calcula la base).
+export interface Pago {
+  opp_id: string; persona: string; contact_id: string | null; nombre: string | null; email: string | null; n: number; fecha: string | null;
+  monto: number; estado: string | null; vendido: number; cobrado_cierre: number; closer: string | null; producto: Producto; fuente: string | null; tier: string | null; cobrado: boolean;
 }
 export interface DashDatos {
   generado: string; desde: string; rol: string | null; closer_fijo: string | null; sync: Record<string, string>;
   equipo: { nombre: string; rol: string; activo: boolean; comision_dfy: number | null; comision_jessik: number | null }[];
   llamadas: Llamada[]; opps: Opp[]; agendas: Agenda[];
-  tracker: { llamadas: TrackerLlamada[]; cobros: Cobro[]; cierres?: CierreTracker[]; geo?: GeoValidada[]; proyecciones: Record<string, Record<string, string | number>> | null; sincronizado: string | null };
+  pagos: Pago[];
+  // Metas del plan (copia de la hoja Proyecciones en la tabla dash_proyecciones; solo owner/finanzas)
+  proyecciones: Record<string, Record<string, string | number>> | null;
 }
 
 // ───────────────────────── Normalización ─────────────────────────
@@ -82,40 +50,6 @@ export function closerNorm(c: string | null | undefined): string | null {
   if (["alessandro", "ale"].includes(t)) return "Ale";
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
-export function productoTracker(p: string | null | undefined): Producto {
-  const t = norm(p);
-  if (t === "30k" || t.startsWith("dfy")) return "DFY";
-  if (t.startsWith("jessik")) return "JessiK";
-  return "Sin definir";
-}
-export function fuenteNorm(f: string | null | undefined): string | null {
-  const t = norm(f);
-  if (!t) return null;
-  if (t.startsWith("ads") || t === "meta") return "Ads";
-  if (t.startsWith("org")) return "Orgánico";
-  if (t.startsWith("refer")) return "Referidos";
-  if (t.startsWith("afil")) return "Afiliados";
-  return f!.trim();
-}
-// Industrias con mayúsculas, espacios y variantes unificadas (regla 5). Mapa de normalización: patrón → nombre único.
-// El orden importa (Desarrollador Real Estate antes que Real Estate). Lo que no entra en ningún patrón queda con mayúscula inicial.
-export const MAPA_INDUSTRIAS: [RegExp, string][] = [
-  [/desarrollador/, "Desarrollador Real Estate"],
-  [/real\s*st?ate|realtor/, "Real Estate / Realtor"],
-  [/agencia.*marketing/, "Agencia de marketing"],
-  [/coach|mentor|consultor/, "Coach / Mentor / Consultor"],
-  [/migraci|inmigraci/, "Inmigración"],
-];
-export function industriaNorm(i: string | null | undefined): string | null {
-  const t = norm(i);
-  if (!t || t === "-" || t === "sin industria") return null;
-  for (const [re, nombre] of MAPA_INDUSTRIAS) if (re.test(t)) return nombre;
-  const s = i!.replace(/\s+/g, " ").trim();
-  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-}
-const OBJ_ETIQUETA: Record<string, string> = { "no tomo decisiones en calietne": "No tomo decisiones en caliente", "confianza en el vehiculo": "Confianza en el vehículo", "querer hacerlo despues": "Querer hacerlo después", "confianza en closer": "Confianza en el closer" };
-export const objecionEtiqueta = (o: string) => OBJ_ETIQUETA[norm(o)] ?? o.trim().replace(/^./, (c) => c.toUpperCase());
-
 // ───────────────────────── Fechas ─────────────────────────
 export const hoyISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const ms = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
@@ -152,8 +86,6 @@ export function pasa(r: ConDims, f: Filtros, sin: Partial<Record<keyof Filtros, 
   if (!sin.fuente && f.fuente !== "Todas" && (r.fuente ?? "") !== f.fuente) return false;
   return true;
 }
-export const dimsTracker = (t: TrackerLlamada) => ({ producto: productoTracker(t.producto), closer: closerNorm(t.closer), tier: t.tier || null, fuente: fuenteNorm(t.origen) });
-export const dimsCobro = (c: Cobro) => ({ producto: productoTracker(c.producto), closer: closerNorm(c.closer), tier: c.tier || null, fuente: fuenteNorm(c.fuente) });
 
 // ───────────────────────── Base: un lead cuenta UNA vez, con su PRIMERA llamada ─────────────────────────
 export interface Lead { persona: string; primeraLlamada: string | null; primeraAsistencia: string | null; asistCalificada: boolean; primeraOferta: string | null; producto: Producto; closer: string | null; fuente: string | null; tier: string | null }
@@ -187,8 +119,20 @@ export const comisionDe = (d: DashDatos, o: Opp) => {
   if (!t || t.rol !== "closer") return 0; // dueño (Ale) sin comisión
   return cobradoValido(o) * COMISION;
 };
+// Cobrado en seguimiento (28-11, todo del pipeline): pagos 2do…5to cargados en la oportunidad Ganada de GHL.
+// Regla 4: si cobrado al cierre + pagos cobrados supera lo vendido, los pagos de esa oportunidad se marcan con alerta y no suman.
+export function pagosConAlerta(d: DashDatos) {
+  const tot = new Map<string, number>();
+  for (const p of d.pagos) if (p.cobrado) tot.set(p.opp_id, (tot.get(p.opp_id) ?? 0) + num0(p.monto));
+  return d.pagos.map((p) => {
+    const acum = num0(p.cobrado_cierre) + (tot.get(p.opp_id) ?? 0);
+    const excede = num0(p.vendido) > 0 && acum > num0(p.vendido);
+    return { ...p, acumulado: acum, excede, valido: p.cobrado && !excede };
+  });
+}
+export const pagosValidosDe = (d: DashDatos, oppId: string) => pagosConAlerta(d).filter((p) => p.opp_id === oppId && p.valido).reduce((t, p) => t + num0(p.monto), 0);
 export const cobrosSeguimiento = (d: DashDatos, f: Filtros, from: string, to: string, sin: Partial<Record<keyof Filtros, true>> = {}) =>
-  d.tracker.cobros.filter((c) => enRango(c.fecha, from, to) && c.fecha! >= FECHA_INICIO_DATOS && pasa(dimsCobro(c), f, sin));
+  pagosConAlerta(d).filter((p) => p.valido && enRango(p.fecha, from, to) && p.fecha! >= FECHA_INICIO_DATOS && pasa(p, f, sin));
 
 // ───────────────────────── Bloque comercial (16 métricas, orden del Tracker) + cobranza ─────────────────────────
 export interface Bloque {
@@ -203,7 +147,7 @@ export function bloque(d: DashDatos, f: Filtros, from: string, to: string, sin: 
   const won = ganadas(d).filter((o) => enRango(o.fecha_cierre, from, to) && pasa(o, f, sin));
   const seg = won.filter(esCierreSeguimiento);
   const cobrado = won.reduce((t, o) => t + cobradoValido(o), 0);
-  const cobSeg = cobrosSeguimiento(d, f, from, to, sin).reduce((t, c) => t + num0(c.cobrado), 0);
+  const cobSeg = cobrosSeguimiento(d, f, from, to, sin).reduce((t, c) => t + num0(c.monto), 0);
   return {
     agendas: ag.length,
     llamadas: ls.filter((l) => enRango(l.primeraLlamada, from, to)).length,
@@ -281,7 +225,7 @@ export function opcionesFiltros(d: DashDatos) {
 
 // ───────────────────────── Equipo · Closers ─────────────────────────
 export function metasCloser(d: DashDatos): Record<string, { cierres: number; agendas: number; asistencias: number; ofertas: number }> {
-  const p = d.tracker.proyecciones;
+  const p = d.proyecciones;
   const out: Record<string, { cierres: number; agendas: number; asistencias: number; ofertas: number }> = {};
   if (!p) return out;
   for (let f = 36; f <= 45; f++) {
@@ -333,11 +277,12 @@ export function seguimientos(d: DashDatos, f: Filtros): FilaSeg[] {
   const grupo = (x: FilaSeg) => (x.estado === "vencido" || x.estado === "sin fecha" ? 0 : 1);
   return filas.sort((a, b) => grupo(a) - grupo(b) || (rango(a.etapa) + 1 || 9) - (rango(b.etapa) + 1 || 9) || (b.dias_en_etapa ?? 0) - (a.dias_en_etapa ?? 0));
 }
-// Top objeciones (fuente: Tracker U:AM) de los leads de la tabla. Cuenta LEADS con la objeción (valor ≥ 1 = 1).
+// Top objeciones de los leads de la tabla (28-11: del pipeline). Sale del motivo de la oportunidad en GHL
+// (Motivo de pérdida · Motivo de no venta - Seguimiento Caliente · Razón de Seguimiento General). Cuenta LEADS con ese motivo.
 export function topObjeciones(d: DashDatos, personas: Set<string>, producto: "Todos" | "DFY" | "JessiK") {
-  const filas = d.tracker.llamadas.filter((t) => personas.has(t.persona) && norm(t.resultado) !== "vendido" && (producto === "Todos" || productoTracker(t.producto) === producto));
+  const filas = d.opps.filter((o) => personas.has(o.persona) && o.status !== "won" && !!o.motivo?.trim() && (producto === "Todos" || o.producto === producto));
   const porLead = new Map<string, Set<string>>();
-  for (const t of filas) { const s = porLead.get(t.persona) ?? new Set(); t.objeciones.forEach((o) => s.add(objecionEtiqueta(o))); porLead.set(t.persona, s); }
+  for (const o of filas) { const s = porLead.get(o.persona) ?? new Set(); s.add(o.motivo!.trim()); porLead.set(o.persona, s); }
   const conteo = new Map<string, number>();
   porLead.forEach((s) => s.forEach((o) => conteo.set(o, (conteo.get(o) ?? 0) + 1)));
   const total = porLead.size;
@@ -355,44 +300,12 @@ export function semanal(d: DashDatos, f: Filtros, from: string, to: string) {
     return { n: i + 1, ...s, ...b, ...derivadas(b), pct_agendas_calificadas: tasa(b.agendas, agTot), participacion: tasa(b.agendas, totalAg), pct_cierres_seguimiento: tasa(b.cierres_seguimiento, b.cierres_totales) };
   });
 }
-export function agendasPor(d: DashDatos, f: Filtros, from: string, to: string, dim: "closer" | "fuente" | "producto" | "industria") {
-  const ag = primerasAgendas(d).filter((a) => enRango(a.fecha, from, to) && pasa(a, f));
-  const ind = new Map(d.tracker.llamadas.map((t) => [t.persona, industriaNorm(t.industria)]));
-  const m = new Map<string, number>();
-  for (const a of ag) {
-    const k = dim === "industria" ? ind.get(a.persona) ?? "Sin dato" : (a[dim] as string | null) ?? "Sin dato";
-    m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  return topN([...m.entries()].map(([k, n]) => ({ k, n })), 8);
-}
-function topN(rows: { k: string; n: number }[], n: number) {
-  const s = rows.sort((a, b) => b.n - a.n);
-  if (s.length <= n) return s;
-  const otras = s.slice(n).reduce((t, r) => t + r.n, 0);
-  return [...s.slice(0, n), { k: "Otras", n: otras }];
-}
-// Desglose por industria y país (Tracker, por fecha de llamada)
-export function desglose(d: DashDatos, f: Filtros, from: string, to: string, dim: "industria" | "pais") {
-  const rows = d.tracker.llamadas.filter((t) => enRango(t.fecha, from, to) && pasa(dimsTracker(t), f));
-  const m = new Map<string, { llamadas: number; vendidos: number }>();
-  for (const t of rows) {
-    const k = (dim === "industria" ? industriaNorm(t.industria) : t.pais?.trim()) || "Sin dato";
-    const x = m.get(k) ?? { llamadas: 0, vendidos: 0 };
-    x.llamadas++; if (norm(t.resultado) === "vendido") x.vendidos++;
-    m.set(k, x);
-  }
-  const s = [...m.entries()].map(([k, v]) => ({ k, ...v })).sort((a, b) => b.llamadas - a.llamadas);
-  if (s.length <= 8) return s;
-  const o = s.slice(8).reduce((t, r) => ({ llamadas: t.llamadas + r.llamadas, vendidos: t.vendidos + r.vendidos }), { llamadas: 0, vendidos: 0 });
-  return [...s.slice(0, 8), { k: "Otras", ...o }];
-}
-
 // ───────────────────────── Metas (Proyecciones) ─────────────────────────
 const pctTxt = (v: unknown) => { const n = numOrNull(String(v ?? "").replace("%", "").replace(",", ".")); return n == null ? null : n / 100; };
 const montoTxt = (v: unknown) => numOrNull(String(v ?? "").replace(/[^\d,-]/g, "").replace(",", "."));
 const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 export function planMensual(d: DashDatos) {
-  const p = d.tracker.proyecciones;
+  const p = d.proyecciones;
   if (!p) return [];
   const out: { ym: string; mes: string; ads: number; organico: number; referidos: number; afiliados: number; comercial: number; fase: string; gates: string; meta_siguiente: number; agendas: number; asistencias: number; agendas_ads: number; asistencias_ads: number }[] = [];
   for (let f = 2; f <= 30; f++) {
@@ -413,7 +326,7 @@ export function planMensual(d: DashDatos) {
 }
 // Tasas objetivo de Proyecciones (columna G): constantes del plan
 export function objetivos(d: DashDatos) {
-  const p = d.tracker.proyecciones ?? {};
+  const p = d.proyecciones ?? {};
   const fila = (nombre: string) => Object.values(p).find((r) => norm(r.B) === norm(nombre));
   return {
     pct_asistencia: pctTxt(fila("% Asistencia")?.G) ?? 0.7,
@@ -467,22 +380,28 @@ export function cobranza(d: DashDatos, f: Filtros, from: string, to: string) {
   from = from < FECHA_INICIO_DATOS ? FECHA_INICIO_DATOS : from;
   const b = bloque(d, f, from, to);
   const clientesTodos = ganadas(d).filter((o) => pasa(o, f));
-  const porCobrarTotal = clientesTodos.reduce((t, o) => t + Math.max(0, num0(o.valor) - cobradoValido(o)), 0);
+  const porCobrarDe = (o: Opp) => Math.max(0, num0(o.valor) - cobradoValido(o) - pagosValidosDe(d, o.id));
+  const porCobrarTotal = clientesTodos.reduce((t, o) => t + porCobrarDe(o), 0);
   const ant = periodoAnterior(from, to);
   const bAnt = ant ? bloque(d, f, ant[0], ant[1]) : null;
   const semanalCob = semanas(from, to).map((s) => {
     const x = bloque(d, f, s.ini, s.fin);
     return { label: s.label, cobrado: x.cobrado, seguimiento: x.cobrado_seguimiento };
   });
-  const porCliente = clientesTodos.map((o) => ({ id: o.id, nombre: o.nombre ?? "—", saldo: Math.max(0, num0(o.valor) - cobradoValido(o)) }))
+  const porCliente = clientesTodos.map((o) => ({ id: o.id, nombre: o.nombre ?? "—", saldo: porCobrarDe(o) }))
     .filter((x) => x.saldo > 0).sort((a, b2) => b2.saldo - a.saldo);
-  const pagos = cobrosSeguimiento(d, f, FECHA_INICIO_DATOS, "2999-12-31").filter((c) => enRango(c.fecha, from, to)).map((c) => {
-    const vend = num0(c.vendido_original), acum = num0(c.cobrado_acumulado);
-    return { ...c, saldo: vend ? vend - acum : null, alerta: num0(c.excedente) > 0 || /fecha estimada/i.test(c.observacion ?? "") };
-  }).sort((a, b2) => (b2.fecha ?? "").localeCompare(a.fecha ?? ""));
+  // Pagos 2do…5to de GHL con fecha en el período: cobrados y programados (estos no suman, se muestran con su estado)
+  const aFila = (p: ReturnType<typeof pagosConAlerta>[number]) => ({
+    ...p, cliente: p.nombre, cobrado: p.monto, vendido_original: p.vendido, cobrado_acumulado: p.acumulado,
+    saldo: num0(p.vendido) ? num0(p.vendido) - p.acumulado : null, alerta: p.excede,
+    tipo: `Pago ${p.n}${p.cobrado ? "" : ` · ${p.estado ?? "programado"}`}`,
+    observacion: p.excede ? "Cobrado al cierre + pagos supera lo vendido: revisar \"$Efectivo recolectado\" en GHL (no suma)" : p.cobrado ? null : `No suma: ${p.estado ?? "fecha futura"}`,
+  });
+  const pagosTodos = pagosConAlerta(d).filter((p) => pasa(p, f));
+  const pagos = pagosTodos.filter((p) => enRango(p.fecha, from, to)).map(aFila).sort((a, b2) => (b2.fecha ?? "").localeCompare(a.fecha ?? ""));
   const clientes = clientesTodos.filter((o) => enRango(o.fecha_cierre, from, to)).map((o) => ({
-    ...o, cobrado_ok: cobradoValido(o), por_cobrar: Math.max(0, num0(o.valor) - cobradoValido(o)), tipo: esCierreSeguimiento(o) ? "Seguimiento" : "Nuevo",
-    pagos: d.tracker.cobros.filter((c) => c.email && o.email && norm(c.email) === norm(o.email)),
+    ...o, cobrado_ok: cobradoValido(o), por_cobrar: porCobrarDe(o), tipo: esCierreSeguimiento(o) ? "Seguimiento" : "Nuevo",
+    pagos: pagosTodos.filter((p) => p.opp_id === o.id).map(aFila),
     dias_a_cierre: o.primera_llamada && o.fecha_cierre ? diasEntre(o.primera_llamada, o.fecha_cierre) : null,
   })).sort((a, b2) => (b2.fecha_cierre ?? "").localeCompare(a.fecha_cierre ?? ""));
   // MRR = cobrado mensual de clientes mes a mes (vendido 0); ARR = MRR × 12
@@ -493,178 +412,4 @@ export function cobranza(d: DashDatos, f: Filtros, from: string, to: string) {
     b, bAnt, porCobrarTotal, semanal: semanalCob, porCliente, pagos, clientes, mrr, arr: mrr * 12,
     cierresPorMes: [...porMes.entries()].sort().map(([k, v]) => ({ mes: k, ...v })),
   };
-}
-
-// ───────────────────────── Ciclo de venta (T0→T4) ─────────────────────────
-export interface CicloLead { id: string; nombre: string | null; producto: Producto; closer: string | null; t0: string | null; t1: string | null; t2: string | null; t3: string | null; t4: string | null; tramos: (number | null)[]; total: number | null; desdeAgenda: boolean }
-const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length / 2; return s.length % 2 ? s[Math.floor(m)] : (s[m - 1] + s[m]) / 2; };
-const p75 = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const i = (s.length - 1) * 0.75; const lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
-export const TRAMOS = ["Anuncio → agenda", "Agenda → asistencia", "Asistencia → oferta", "Oferta → cierre"] as const;
-export function ciclo(d: DashDatos, f: Filtros, from: string, to: string) {
-  from = from < FECHA_INICIO_DATOS ? FECHA_INICIO_DATOS : from;
-  const L = leads(d);
-  const agPrimera = new Map<string, string>();
-  for (const a of [...d.agendas].sort((x, y) => x.fecha.localeCompare(y.fecha))) if (!agPrimera.has(a.persona)) agPrimera.set(a.persona, a.fecha);
-  // Un lead = una oportunidad del pipeline de Venta (la más avanzada si hay varias)
-  const porPersona = new Map<string, Opp>();
-  for (const o of d.opps) { const x = porPersona.get(o.persona); if (!x || (o.status === "won" && x.status !== "won")) porPersona.set(o.persona, o); }
-  let invalidos = 0;
-  const invalidosLista: { nombre: string | null; closer: string | null }[] = [];
-  const filas: CicloLead[] = [];
-  for (const o of porPersona.values()) {
-    if (!pasa(o, f)) continue;
-    const l = L.get(o.persona);
-    const t0 = o.de_ads && o.contacto_creado ? o.contacto_creado.slice(0, 10) : null; // [A CONFIRMAR] primer clic que creó el contacto
-    const t1 = agPrimera.get(o.persona) ?? null;
-    const t2 = l?.primeraAsistencia ?? null, t3 = l?.primeraOferta ?? null;
-    const t4 = o.status === "won" ? o.fecha_cierre : null;
-    const hitos = [t0, t1, t2, t3, t4];
-    const tramos: (number | null)[] = [];
-    let mal = false;
-    for (let i = 0; i < 4; i++) {
-      const a = hitos[i], b = hitos[i + 1];
-      if (!a || !b) { tramos.push(null); continue; }
-      const dd = diasEntre(a, b);
-      if (dd < 0) { mal = true; tramos.push(null); } else tramos.push(dd);
-    }
-    if (mal) { invalidos++; invalidosLista.push({ nombre: o.nombre, closer: o.closer }); }
-    const ini = t0 ?? t1;
-    const total = ini && t4 && diasEntre(ini, t4) >= 0 ? diasEntre(ini, t4) : null;
-    const fin = t4 ?? t3 ?? t2 ?? t1;
-    if (!fin || !enRango(fin, from, to)) continue;
-    filas.push({ id: o.id, nombre: o.nombre, producto: o.producto, closer: o.closer, t0, t1, t2, t3, t4, tramos, total, desdeAgenda: !t0 });
-  }
-  const resumen = (xs: CicloLead[]) => ({
-    tramos: TRAMOS.map((nombre, i) => { const v = xs.map((x) => x.tramos[i]).filter((n): n is number => n != null); return { nombre, mediana: median(v), p75: p75(v), n: v.length }; }),
-    total: (() => { const v = xs.map((x) => x.total).filter((n): n is number => n != null); return { mediana: median(v), p75: p75(v), n: v.length }; })(),
-  });
-  return { filas, invalidos, invalidosLista, todos: resumen(filas), dfy: resumen(filas.filter((x) => x.producto === "DFY")), jessik: resumen(filas.filter((x) => x.producto === "JessiK")) };
-}
-
-// ───────────────────────── PIF ─────────────────────────
-export function clasePif(d: DashDatos, o: Opp): { clase: ClasePif; fuente: string } {
-  if (o.producto !== "JessiK") return { clase: "No PIF", fuente: "DFY" };
-  if (num0(o.valor) === 0 && num0(o.cobrado) > 0) return { clase: "No PIF", fuente: "Mes a mes (MRR)" };
-  const regla = MAPEO_PIF.find((m) => norm(m.plan) === norm(o.plan_pago) && (m.metodo == null || norm(m.metodo) === norm(o.metodo_cobro)))
-    ?? MAPEO_PIF.find((m) => norm(m.plan) === norm(o.plan_pago) && m.metodo == null);
-  if (regla && o.plan_pago) return { clase: regla.clase, fuente: `${o.plan_pago}${o.metodo_cobro ? " " + o.metodo_cobro : ""}` };
-  const t = d.tracker.llamadas.find((x) => x.persona === o.persona && norm(x.resultado) === "vendido");
-  if (t?.modalidad) return { clase: pifPorModalidad(t.modalidad), fuente: `Tracker: ${t.modalidad}` };
-  return { clase: "Sin clasificar", fuente: "Sin dato" };
-}
-export function pif(d: DashDatos, f: Filtros, from: string, to: string) {
-  from = from < FECHA_INICIO_DATOS ? FECHA_INICIO_DATOS : from;
-  const won = ganadas(d).filter((o) => enRango(o.fecha_cierre, from, to) && pasa(o, f));
-  const jk = won.filter((o) => o.producto === "JessiK").map((o) => ({ ...o, ...clasePif(d, o) }));
-  const pifs = jk.filter((x) => x.clase === "PIF").length;
-  const b = bloque(d, f, from, to);
-  const cada = (n: number) => (pifs > 0 ? n / pifs : null);
-  return { pifs, cierres: won.length, cierresJessik: jk.length, porCierres: cada(won.length), porCierresJessik: cada(jk.length), porLeads: cada(b.agendas), porAsistencias: cada(b.asistencias), pctPif: tasa(pifs, jk.length), sinClasificar: jk.filter((x) => x.clase === "Sin clasificar"), detalle: jk };
-}
-
-// ───────────────────────── Llamada → pago (Tracker) ─────────────────────────
-export type FuenteFecha = "BF" | "Cobros" | "sin fecha";
-export interface CierrePago {
-  fila: number; nombre: string; email: string | null; producto: Producto; closer: string | null; origen: string | null; tier: string | null; pais: string | null; estado: string | null;
-  industria: string | null; facturacion: string | null; setter: string | null; campana: string | null; modalidad: string | null; oferta: string | null; bono: string | null;
-  mes: string | null; ingreso: string | null; periodo: string | null; estado_llamada: string | null; asistencia_calificada: string | null; objeciones: string[];
-  fecha_llamada: string | null; fecha_pago: string | null; fuente_fecha: FuenteFecha; dias: number | null; tipo: "En llamada" | "En seguimiento" | null;
-  vendido: number | null; cobrado: number | null; incompleto: string | null;
-}
-export function cierresPago(d: DashDatos): CierrePago[] {
-  const out: CierrePago[] = [];
-  for (const t of d.tracker.llamadas) {
-    if (norm(t.resultado) !== "vendido") continue;
-    let fecha_pago: string | null = t.fecha_primer_pago || null;
-    let fuente: FuenteFecha = fecha_pago ? "BF" : "sin fecha";
-    if (!fecha_pago) {
-      const cs = d.tracker.cobros.filter((c) => String(c.fila_llamadas ?? "").trim() === String(t.fila) && c.fecha && !(num0(c.cobrado_al_cierre) > 0));
-      const min = cs.map((c) => c.fecha!).sort()[0];
-      if (min) { fecha_pago = min; fuente = "Cobros"; }
-    }
-    // Inicio = fecha de llamada; si el Tracker corrigió la llamada asistida ("Ciclo de venta desde asistencia"), se respeta.
-    let inicio = t.fecha;
-    const ca = numOrNull(t.ciclo_asistencia);
-    if (fecha_pago && fuente === "BF" && ca != null && ca >= 0 && inicio && diasEntre(inicio, fecha_pago) !== ca) inicio = sumarDias(fecha_pago, -ca);
-    const dias = fecha_pago && inicio ? diasEntre(inicio, fecha_pago) : null;
-    const corte = fecha_pago ?? t.fecha;
-    if (!corte || corte < FECHA_INICIO_DATOS) continue;
-    const incompleto = dias != null && dias < 0 ? "Pago anterior a la llamada" : !inicio ? "Sin fecha de llamada" : null;
-    out.push({
-      fila: t.fila, nombre: t.nombre, email: t.email, producto: productoTracker(t.producto), closer: closerNorm(t.closer), origen: fuenteNorm(t.origen), tier: t.tier || null,
-      pais: t.pais, estado: t.estado, industria: industriaNorm(t.industria), facturacion: t.facturacion, setter: t.setter, campana: t.campana, modalidad: t.modalidad,
-      oferta: t.oferta, bono: t.bono, mes: t.mes, ingreso: t.ingreso, periodo: t.periodo, estado_llamada: t.estado_llamada, asistencia_calificada: t.asistencia_calificada,
-      objeciones: t.objeciones.map(objecionEtiqueta), fecha_llamada: inicio, fecha_pago, fuente_fecha: fuente, dias: incompleto ? null : dias,
-      tipo: dias == null || incompleto ? null : dias === 0 ? "En llamada" : "En seguimiento",
-      vendido: numOrNull(t.vendido), cobrado: numOrNull(t.cobrado), incompleto,
-    });
-  }
-  return out;
-}
-// Filtros de "Más filtros": dimensión → valores elegidos (multiselección)
-export const DIMS_PAGO: { key: keyof CierrePago | "objecion" | "excluir"; label: string; grupo: "Lead" | "Venta" | "Proceso" }[] = [
-  { key: "industria", label: "Industria", grupo: "Lead" }, { key: "facturacion", label: "Facturación", grupo: "Lead" }, { key: "pais", label: "País", grupo: "Lead" },
-  { key: "estado", label: "Estado / provincia", grupo: "Lead" }, { key: "objecion", label: "Objeción", grupo: "Lead" }, { key: "excluir", label: "Excluir lead", grupo: "Lead" },
-  { key: "mes", label: "Mes", grupo: "Venta" }, { key: "ingreso", label: "Fecha de ingreso", grupo: "Venta" }, { key: "modalidad", label: "Modalidad pago", grupo: "Venta" },
-  { key: "bono", label: "Bono activado", grupo: "Venta" }, { key: "periodo", label: "Periodo", grupo: "Venta" }, { key: "tipo", label: "Tipo de cierre", grupo: "Venta" },
-  { key: "setter", label: "Setter origen", grupo: "Proceso" }, { key: "campana", label: "Campaña", grupo: "Proceso" }, { key: "estado_llamada", label: "Estado llamada", grupo: "Proceso" },
-  { key: "asistencia_calificada", label: "Asistencia calificada", grupo: "Proceso" }, { key: "oferta", label: "Oferta hecha", grupo: "Proceso" },
-];
-export type FiltrosPago = Record<string, string[]>;
-const valorDim = (c: CierrePago, k: string): string[] => k === "objecion" ? c.objeciones : k === "excluir" ? [c.nombre] : [String((c as unknown as Record<string, unknown>)[k] ?? "—").trim() || "—"];
-export function opcionesPago(cs: CierrePago[]) {
-  const o: Record<string, string[]> = {};
-  for (const dm of DIMS_PAGO) { const s = new Set<string>(); cs.forEach((c) => valorDim(c, dm.key).forEach((v) => s.add(v))); o[dm.key] = [...s].sort((a, b) => a.localeCompare(b, "es")); }
-  return o;
-}
-export function filtrarPago(cs: CierrePago[], f: Filtros, from: string, to: string, extra: FiltrosPago) {
-  return cs.filter((c) => {
-    const fecha = c.fecha_pago ?? c.fecha_llamada; // período por fecha de primer pago; sin fecha → fecha de llamada
-    if (!enRango(fecha, from, to)) return false;
-    if (!pasa({ producto: c.producto, closer: c.closer, tier: c.tier, fuente: c.origen }, f)) return false;
-    for (const [k, vals] of Object.entries(extra)) {
-      if (!vals.length) continue;
-      const v = valorDim(c, k);
-      if (k === "excluir") { if (v.some((x) => vals.includes(x))) return false; }
-      else if (!v.some((x) => vals.map(norm).includes(norm(x)))) return false;
-    }
-    return true;
-  });
-}
-export const BUCKETS = [["0", 0, 0], ["1-3", 1, 3], ["4-7", 4, 7], ["8-14", 8, 14], ["15-30", 15, 30], ["más de 30", 31, Infinity]] as const;
-export function resumenPago(cs: CierrePago[], excluirOutliers: boolean) {
-  const medibles = cs.filter((c) => c.dias != null && (!excluirOutliers || c.dias! <= OUTLIER_DIAS));
-  const enLlamada = medibles.filter((c) => c.dias === 0), seg = medibles.filter((c) => c.dias! > 0);
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : null);
-  return {
-    cierres: medibles.length, enLlamada: enLlamada.length, enSeguimiento: seg.length,
-    pctLlamada: tasa(enLlamada.length, medibles.length), pctSeguimiento: tasa(seg.length, medibles.length),
-    promSeguimiento: avg(seg.map((c) => c.dias!)), medianaSeguimiento: median(seg.map((c) => c.dias!)), promTotal: avg(medibles.map((c) => c.dias!)),
-    sinFecha: cs.filter((c) => c.fuente_fecha === "sin fecha"), incompletos: cs.filter((c) => c.incompleto),
-    outliers: cs.filter((c) => c.dias != null && c.dias > OUTLIER_DIAS).length,
-    buckets: BUCKETS.map(([label, a, b]) => ({ label, n: medibles.filter((c) => c.dias! >= a && c.dias! <= b).length })),
-    medibles,
-  };
-}
-export function agruparPago(cs: CierrePago[], excluirOutliers: boolean, dim: keyof CierrePago) {
-  const m = new Map<string, CierrePago[]>();
-  for (const c of cs) { const k = String(c[dim] ?? "—") || "—"; m.set(k, [...(m.get(k) ?? []), c]); }
-  return [...m.entries()].map(([k, xs]) => ({ k, ...resumenPago(xs, excluirOutliers) })).filter((g) => g.cierres > 0).sort((a, b) => b.cierres - a.cierres);
-}
-
-// ───────────────────────── Datos incompletos (UN solo conteo para todo el dashboard) ─────────────────────────
-export interface Incompleto { tipo: string; nombre: string; closer: string | null; detalle: string; contact_id?: string | null }
-export function incompletosMetricas(d: DashDatos, f: Filtros): Incompleto[] {
-  const out: Incompleto[] = [];
-  for (const o of ganadas(d).filter((x) => pasa(x, f))) {
-    if (cobradoInvalido(o)) out.push({ tipo: "Cobrado mayor que vendido", nombre: o.nombre ?? "—", closer: o.closer, detalle: `Vendido ${o.valor} · cobrado ${o.cobrado} (excluido de los totales)`, contact_id: o.contact_id });
-  }
-  for (const c of cierresPago(d).filter((x) => pasa({ producto: x.producto, closer: x.closer, tier: x.tier, fuente: x.origen }, f))) {
-    if (c.fuente_fecha === "sin fecha") out.push({ tipo: "Cierre sin fecha de pago (Tracker BF)", nombre: c.nombre, closer: c.closer, detalle: `Llamada ${c.fecha_llamada ?? "—"} · cargar la fecha en la columna BF` });
-    else if (c.incompleto) out.push({ tipo: "Ciclo con fechas inválidas", nombre: c.nombre, closer: c.closer, detalle: c.incompleto });
-  }
-  const cic = ciclo(d, f, FECHA_INICIO_DATOS, "2999-12-31");
-  for (const x of cic.invalidosLista) out.push({ tipo: "Ciclo de venta: fechas fuera de orden", nombre: x.nombre ?? "—", closer: x.closer, detalle: "Un hito (agenda, asistencia, oferta o cierre) tiene fecha anterior al hito previo; se excluye de ese tramo" });
-  for (const a of d.agendas.filter((x) => !x.fuente && pasa(x, f, { fuente: true }))) out.push({ tipo: "Agenda sin fuente", nombre: a.persona, closer: a.closer, detalle: a.fecha, contact_id: a.contact_id });
-  return out;
 }

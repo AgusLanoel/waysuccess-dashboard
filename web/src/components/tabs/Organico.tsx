@@ -9,7 +9,7 @@ import { AgendasCalificadas } from "../AgendasCalificadas";
 
 // Pestaña Orgánico (26-11, solo owners): el "Ads Manager" del contenido. Qué pieza (reel, carrusel, historia, bio,
 // automatización de ManyChat) trajo cada contacto, agenda, asistencia y venta. Se arma con los UTM que GHL guarda en
-// cada contacto orgánico (utm_content = pieza, utm_term = link único) y con las ventas de la hoja del Tracker.
+// cada contacto orgánico (utm_content = pieza, utm_term = link único) y con las ventas del pipeline de GHL (oportunidad Ganada + pagos 2do–5to).
 // Nunca se mezcla con Ads ni se manda a Meta (regla del dueño 20-10 y 29-10).
 
 type Modelo = "primero" | "ultimo" | "mitad";
@@ -293,7 +293,7 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
             <table>
               <tbody>
                 <tr><td className="name">GHL (agendas y UTM)</td><td className="name">Conectado · sincroniza solo</td></tr>
-                <tr><td className="name">Ventas</td><td className="name">Tracker comercial (hoja) · {num(conex.pagos)} pagos de Whop recibidos{conex.pagos_sin_cruzar ? ` · ${num(conex.pagos_sin_cruzar)} sin cruzar` : ""}</td></tr>
+                <tr><td className="name">Ventas</td><td className="name">Pipeline de GHL (Ganadas + pagos) · {num(conex.pagos)} pagos de Whop recibidos{conex.pagos_sin_cruzar ? ` · ${num(conex.pagos_sin_cruzar)} sin cruzar` : ""}</td></tr>
                 <tr><td className="name">Whop (webhook)</td><td className="name">{conex.whop_ok > 0 ? `Funcionando · ${num(conex.whop_ok)} eventos verificados` : "Conectado · esperando el primer pago"}</td></tr>
                 <tr><td className="name">Links cortos</td><td className="name">En vivo · {num(conex.clics)} clics registrados</td></tr>
                 <tr><td className="name">Instagram (comentarios y DMs)</td><td className="name">{conex.toques_ig > 0 ? `Recibiendo · ${num(conex.toques_ig)} interacciones` : "Esperando la aprobación de Meta"}</td></tr>

@@ -22,7 +22,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
     <div className="tab-col">
       <div className="kpis5">
         <Kpi k="m" label="Cobrado" value={money(c.b.cobrado)} sub="de cierres del período" delta={variacion("m", c.b.cobrado, c.bAnt?.cobrado ?? null)} />
-        <Kpi k="m" label="Cobrado en seguimiento" value={money(c.b.cobrado_seguimiento)} sub="fuente: Tracker" delta={variacion("m", c.b.cobrado_seguimiento, c.bAnt?.cobrado_seguimiento ?? null)} />
+        <Kpi k="m" label="Cobrado en seguimiento" value={money(c.b.cobrado_seguimiento)} sub="pagos 2do–5to en GHL" delta={variacion("m", c.b.cobrado_seguimiento, c.bAnt?.cobrado_seguimiento ?? null)} />
         <Kpi k="m" label="Cobrado total" value={money(c.b.cobrado_total)} delta={variacion("m", c.b.cobrado_total, c.bAnt?.cobrado_total ?? null)} />
         <Kpi k="p" ratio={der.pct_recoleccion} label="% Recolección" value={pct(der.pct_recoleccion)} sub="cobrado ÷ vendido" delta={variacion("p", der.pct_recoleccion, derAnt?.pct_recoleccion ?? null)} />
         <Kpi k="m" label="Por cobrar" value={money(c.porCobrarTotal)} sub="vendido − cobrado de clientes desde el 01/10" />
@@ -48,6 +48,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
               { k: "v", label: "Vendido original", get: (p) => money(p.vendido_original) },
               { k: "a", label: "Cobrado acumulado", get: (p) => money(p.cobrado_acumulado) },
               { k: "s", label: "Saldo", get: (p) => money(p.saldo) },
+              { k: "e", label: "Estado", get: (p) => p.tipo },
               { k: "o", label: "Obs.", get: (p) => (p.observacion ? <span className="icono" title={p.observacion}>ⓘ</span> : "") },
             ]} vacio="Sin pagos en seguimiento en el período" />
         )}
@@ -69,8 +70,8 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
             <div className="tab-col">
               <Panel titulo={cliente ? `Pagos de ${cliente.nombre}` : "Pagos del cliente"}>
                 {cliente ? (cliente.pagos.length
-                  ? <Tabla rows={cliente.pagos} cols={[{ k: "f", label: "Fecha", get: (p) => fecha(p.fecha) }, { k: "c", label: "Cobrado", get: (p) => money(p.cobrado) }, { k: "t", label: "Tipo", align: "l", get: (p) => p.tipo ?? "—" }]} />
-                  : <p className="nota">Sin pagos en seguimiento cargados. Cobrado al cierre: {money(cliente.cobrado_ok)}.</p>) : <p className="nota">Tocá un cliente para ver sus pagos.</p>}
+                  ? <Tabla rows={cliente.pagos} cols={[{ k: "f", label: "Fecha", get: (p) => fecha(p.fecha) }, { k: "c", label: "Monto", get: (p) => money(p.cobrado) }, { k: "t", label: "Tipo", align: "l", get: (p) => p.tipo ?? "—" }]} />
+                  : <p className="nota">Sin pagos 2do–5to cargados en GHL. Cobrado al cierre: {money(cliente.cobrado_ok)}.</p>) : <p className="nota">Tocá un cliente para ver sus pagos.</p>}
               </Panel>
               <Panel className="lleno" titulo="Cierres por mes"><div className="grafico"><Barras data={c.cierresPorMes} x="mes" series={[{ key: "nuevos", label: "Nuevos", color: C.s1, stack: "m" }, { key: "seguimiento", label: "En seguimiento", color: C.s3, stack: "m" }]} /></div></Panel>
             </div>
@@ -92,7 +93,7 @@ export function Cobranza({ d, f, from, to }: { d: DashDatos; f: Filtros; from: s
             ]} vacio="Sin cierres en el período" />
         )}
       </Panel>
-      <p className="nota pie">Cobrado en seguimiento: fuente Tracker hasta conectar Whop y Stripe · no conciliado con banco</p>
+      <p className="nota pie">Cobrado en seguimiento: campos “Fecha/Monto del 2do…5to Pago” y “Estado cuota” de la oportunidad Ganada en GHL (suma si la fecha ya pasó y la cuota no figura Pendiente, Vencida o Fallida) · no conciliado con banco</p>
       {verTodos && (
         <div className="overlay" onClick={() => setVerTodos(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>

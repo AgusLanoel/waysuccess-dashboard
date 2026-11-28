@@ -25,7 +25,7 @@ function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros
   const r = (a: number, b: number) => (b > 0 ? a / b : null);
   const ok = (v: number | null, meta: number) => (v != null && v >= meta ? "en-meta" : "");
   return (
-    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado (DFY y JessiK) · meta de cierres = Meta Ads del Tracker prorrateada al período</span>}>
+    <Panel className="lleno" titulo="Closers" extra={<span className="muted">Comisión: 3% de lo cobrado (DFY y JessiK) · meta de cierres = plan (Proyecciones) prorrateada al período</span>}>
       <Tabla
         rows={filas}
         porPagina={12}
