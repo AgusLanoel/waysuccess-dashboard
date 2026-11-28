@@ -3,7 +3,7 @@
 // 28-11: el mismo componente sirve a Orgánico (origen="organico" → RPC agendas_organicas, misma regla que la tarjeta
 // "Agendas" de Orgánico), con la columna Pieza y el selector Calificadas / Todas.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { supabase } from "../lib/supabase";
+import { rpcReintento } from "../lib/supabase";
 
 interface Row {
   contact_id: string;
@@ -72,8 +72,8 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
     setLoading(true);
     setRows([]); // no dejar la lista del período anterior mientras carga el nuevo
     const req = org
-      ? supabase.rpc("agendas_organicas", { p_from: from, p_to: to, p_todas: todas })
-      : supabase.rpc("agendas_calificadas", { p_from: from, p_to: to });
+      ? rpcReintento<Row[]>("agendas_organicas", { p_from: from, p_to: to, p_todas: todas })
+      : rpcReintento<Row[]>("agendas_calificadas", { p_from: from, p_to: to });
     req.then(({ data, error }) => {
       if (!alive) return;
       setErr(error?.message ?? null);

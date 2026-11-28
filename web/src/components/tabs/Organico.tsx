@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { supabase, rpcReintento } from "../../lib/supabase";
 import { money, num, pct, ratio } from "../../lib/format";
 import { ghlContacto } from "../ui";
 import { OrganicoIG, nombrePiezaIG, type PiezaIG } from "./OrganicoIG";
@@ -63,13 +63,13 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
     setLoading(true);
     setErr(null);
     Promise.all([
-      supabase.rpc("org_reporte", { desde: from, hasta: to, modelo }),
-      supabase.rpc("org_base", { desde: from, hasta: to }),
-      supabase.rpc("org_links_estado", { desde: from, hasta: to }),
-      supabase.rpc("org_conexiones"),
+      rpcReintento("org_reporte", { desde: from, hasta: to, modelo }),
+      rpcReintento("org_base", { desde: from, hasta: to }),
+      rpcReintento("org_links_estado", { desde: from, hasta: to }),
+      rpcReintento("org_conexiones"),
       supabase.from("org_piezas").select("id, tipo, titulo, permalink, thumbnail_url, publicado_at, views, alcance, guardados, compartidos, likes, comentarios, caption"),
-      supabase.rpc("org_comentarios_piezas"),
-      supabase.rpc("org_ig_seguidores_resumen", { desde: from, hasta: to }),
+      rpcReintento("org_comentarios_piezas"),
+      rpcReintento("org_ig_seguidores_resumen", { desde: from, hasta: to }),
     ]).then(([r, b, l, c, p, k, sg]) => {
       if (!vivo) return;
       const e = r.error ?? b.error ?? l.error ?? c.error;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { supabase, type CierreRow, type Level, type ReportRow, type SyncRow } from "../../lib/supabase";
+import { type CierreRow, type Level, type ReportRow, type SyncRow } from "../../lib/supabase";
+import { rpcReintento } from "../../lib/supabase";
 import { costPer, money, num, pct, ratio } from "../../lib/format";
 import { AgendasCalificadas } from "../AgendasCalificadas";
 
@@ -90,10 +91,10 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
     setLoading(true);
     setErr(null);
     Promise.all([
-      supabase.rpc("report", { p_from: from, p_to: to, p_level: level }),
-      supabase.rpc("sync_status"),
-      supabase.rpc("cierres", { p_from: from, p_to: to }),
-      supabase.rpc("ads_show_rate", { p_from: from, p_to: to }),
+      rpcReintento("report", { p_from: from, p_to: to, p_level: level }),
+      rpcReintento("sync_status"),
+      rpcReintento("cierres", { p_from: from, p_to: to }),
+      rpcReintento("ads_show_rate", { p_from: from, p_to: to }),
     ]).then(([r, s, c, sr]) => {
       if (!alive) return;
       const e = r.error ?? s.error ?? c.error;

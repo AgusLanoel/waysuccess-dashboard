@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./lib/supabase";
+import { supabase, rpcReintento } from "./lib/supabase";
 import { iso, addDays } from "./lib/format";
 import { FECHA_INICIO_DATOS, FILTROS_VACIOS, opcionesFiltros, type DashDatos, type Filtros } from "./lib/metricas";
 import { Seg } from "./components/ui";
@@ -115,7 +115,7 @@ export function Dashboard({ email }: { email: string }) {
   // Datos crudos (una sola foto para todas las pestañas)
   useEffect(() => {
     let vivo = true;
-    supabase.rpc("dash_datos").then(({ data, error }) => {
+    rpcReintento("dash_datos").then(({ data, error }) => {
       if (!vivo) return;
       setErr(error?.message ?? null);
       if (data) {

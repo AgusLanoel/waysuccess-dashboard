@@ -6,6 +6,19 @@ export const supabase = createClient(
   "sb_publishable_ksz73Q2yla8YN_n5U2demg_5800pWmg",
 );
 
+// 28-11: la base (Supabase Nano) a veces se congela unos segundos y una consulta cae por "statement timeout".
+// Reintenta hasta 2 veces esas caídas antes de mostrar el error (no cambia ningún número).
+export async function rpcReintento<T = unknown>(fn: string, args?: Record<string, unknown>, intentos = 3): Promise<{ data: T | null; error: { message: string } | null }> {
+  let ultimo: { data: T | null; error: { message: string } | null } = { data: null, error: null };
+  for (let i = 0; i < intentos; i++) {
+    const r = await supabase.rpc(fn, args);
+    ultimo = { data: (r.data as T) ?? null, error: r.error ? { message: r.error.message } : null };
+    if (!r.error || !/timeout|fetch|network|503|502|504/i.test(r.error.message)) return ultimo;
+    await new Promise((ok) => setTimeout(ok, 800 * (i + 1)));
+  }
+  return ultimo;
+}
+
 export type Level = "campaign" | "adset" | "ad";
 
 export interface ReportRow {
