@@ -37,7 +37,7 @@ const COLS: ColDef[] = [
   { key: "cpk", label: "Cobrado / 1k views", get: (r) => (r.views ? (r.cash / r.views) * 1000 : null), fmt: money },
 ];
 
-const TIPO_LBL: Record<string, string> = { historia: "Historia", bio: "Bio", dm: "DM", reel: "Reel", carrusel: "Carrusel", post: "Post", "sin origen": "Sin origen", otro: "Otro" };
+const TIPO_LBL: Record<string, string> = { referido: "Referido", directo: "Directo", historia: "Historia", bio: "Bio", dm: "DM", reel: "Reel", carrusel: "Carrusel", post: "Post", "sin origen": "Sin origen", otro: "Otro" };
 
 export function Organico({ from, to, reloadKey }: { from: string; to: string; reloadKey: number }) {
   const [modelo, setModelo] = useState<Modelo>("primero");

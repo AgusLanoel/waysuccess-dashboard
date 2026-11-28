@@ -49,6 +49,9 @@ function ConversacionDM({ a, chica }: { a: Auto; chica?: boolean }) {
 
 export function nombrePiezaIG(id: string | null, piezas: Map<string, PiezaIG>) {
   if (!id) return "Sin pieza";
+  // 28-11: visitas sin UTM que el funnel marca por su origen
+  if (id === "directo") return "Directo";
+  if (id.startsWith("ref-")) return `Referido: ${id.slice(4)}`;
   const p = piezas.get(id);
   if (p?.titulo) return p.titulo;
   if (id.startsWith("ig-")) return `${p?.tipo === "reel" ? "Reel" : p?.tipo === "historia" ? "Historia" : p?.tipo === "carrusel" ? "Carrusel" : "Post"} de Instagram`;

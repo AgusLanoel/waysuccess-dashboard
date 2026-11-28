@@ -22,6 +22,8 @@ interface Row {
   utm_content: string | null;
   timezone: string | null;
   pieza?: string | null;
+  ref?: string | null;
+  landing?: string | null;
 }
 
 type Col = [string, (r: Row) => string, string?];
@@ -88,7 +90,9 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
   const cols = useMemo<Col[]>(() => {
     if (!org) return COLS;
     const pieza: Col = ["Pieza", (r) => (r.pieza ? (nombrePieza ? nombrePieza(r.pieza) : r.pieza) : "—"), "name"];
-    return [...COLS.slice(0, 3), pieza, ...COLS.slice(3)];
+    const dec = (v?: string | null) => { if (!v) return "—"; try { return decodeURIComponent(v); } catch { return v; } };
+    const extra: Col[] = [["Referrer", (r) => dec(r.ref), "long"], ["Landing", (r) => dec(r.landing), "long"]];
+    return [...COLS.slice(0, 3), pieza, ...COLS.slice(3), ...extra];
   }, [org, nombrePieza]);
 
   const visible = useMemo(() => {

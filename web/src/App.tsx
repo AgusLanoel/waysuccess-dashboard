@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, rpcReintento } from "./lib/supabase";
 import { iso, addDays } from "./lib/format";
@@ -164,21 +164,37 @@ export function Dashboard({ email }: { email: string }) {
     history.replaceState(null, "", `${location.pathname}?${q}`);
   }, [tab, preset, from, to, f]);
 
-  // Actualizar: trae GHL y Meta al momento y recarga
+  // Actualizar (28-11, dueño: "ir al botón de Actualizar y listo"; ya no hay refrescos automáticos del dashboard):
+  // refresh_now dispara sync GHL + sync Meta; al terminar GHL la base corre el cálculo (refresh_comercial).
+  // Progreso con refresh_estado. Un segundo clic (o otra pestaña) se une al que está corriendo.
+  type Paso = "…" | "✓" | "✗";
+  const [prog, setProg] = useState<{ ghl: Paso; meta: Paso; calc: Paso } | null>(null);
+  const [ultimaAct, setUltimaAct] = useState<string | null>(null);
+  const corriendo = useRef(false);
+  useEffect(() => { supabase.rpc("refresh_estado").then(({ data }) => setUltimaAct(((data as { ultima?: string } | null)?.ultima) ?? null)); }, [reloadKey]);
   const refresh = useCallback(async () => {
+    if (corriendo.current) return;
+    corriendo.current = true;
     setRefreshing(true);
-    const { data, error } = await supabase.rpc("refresh_now");
-    if (!error) {
-      const since = new Date((data as string | null) ?? Date.now() - 180_000).getTime();
-      for (let i = 0; i < 18; i++) {
-        await new Promise((r) => setTimeout(r, 10_000));
-        const s = await supabase.rpc("sync_status");
-        const g = ((s.data ?? []) as { source: string; last_ok: string | null }[]).find((x) => x.source === "ghl");
-        if (g?.last_ok && new Date(g.last_ok).getTime() >= since) break;
+    setProg({ ghl: "…", meta: "…", calc: "…" });
+    const { data: ini, error } = await supabase.rpc("refresh_now");
+    if (!error && ini) {
+      const tope = Date.now() + 120_000;
+      while (Date.now() < tope) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const { data } = await supabase.rpc("refresh_estado", { p_inicio: ini });
+        const e = (data ?? {}) as { ghl?: { ok: boolean | null; at: string | null } | null; meta?: { ok: boolean | null; at: string | null } | null; calculo_at?: string | null; calculo_error?: string | null; ultima?: string | null };
+        const paso = (x?: { ok: boolean | null; at: string | null } | null): Paso => (x?.at ? (x.ok ? "✓" : "✗") : "…");
+        const p = { ghl: paso(e.ghl), meta: paso(e.meta), calc: (e.calculo_at ? (e.calculo_error ? "✗" : "✓") : "…") as Paso };
+        setProg(p);
+        if (e.ultima) setUltimaAct(e.ultima);
+        if (p.calc !== "…" && p.meta !== "…") break;
       }
     }
     setRefreshing(false);
+    corriendo.current = false;
     setReloadKey((k) => k + 1);
+    setTimeout(() => setProg(null), 6000);
   }, []);
 
   const opts = d ? opcionesFiltros(d) : { closers: [], tiers: ["S", "A", "B", "C"], fuentes: ["Ads", "Orgánico", "Referidos", "Afiliados"] };
@@ -203,7 +219,9 @@ export function Dashboard({ email }: { email: string }) {
             {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} style={{ "--c": BASE[k], "--c-claro": escala(BASE[k])[3] } as React.CSSProperties} onClick={() => setTab(k)}><i className="punto" />{l}</button>)}
           </nav>
           <span className="barra-user">
-            <span className="muted" title={`Tracker: ${d?.tracker.sincronizado ? new Date(d.tracker.sincronizado).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—"}`}>GHL {ultima}</span>
+            <span className="muted" title={`GHL: ${ultima} · Tracker: ${d?.tracker.sincronizado ? new Date(d.tracker.sincronizado).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—"}`}>
+              {prog ? `${refreshing ? "Actualizando…" : "Listo"} GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : `Actualizado ${ultimaAct ? new Date(ultimaAct).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : ultima}`}
+            </span>
             <button className="link" onClick={refresh} disabled={refreshing}>{refreshing ? "Actualizando…" : "Actualizar"}</button>
             <button className="link" onClick={() => setShowPw((v) => !v)} title={email}>Contraseña</button>
             <button className="link" onClick={() => supabase.auth.signOut()}>Salir</button>
