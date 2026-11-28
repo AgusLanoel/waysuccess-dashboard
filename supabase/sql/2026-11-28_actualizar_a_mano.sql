@@ -1,0 +1,25 @@
+-- 28-11-2026 · "Ir al botón de Actualizar y listo" + orgánico con referral/directo.
+-- Aplicado como migraciones: actualizar_a_mano, actualizar_trigger_al_terminar, refresh_comercial_where_true,
+-- actualizar_meta_incremental, organico_referral_directo. Las definiciones vigentes se leen con pg_get_functiondef.
+--
+-- Crons apagados (solo refrescaban el dashboard): refresh-comercial (*/5), sync-meta (7 */2), sync-ghl-deep (15 9),
+-- tracker-read (*/15, además fallaba desde el 19-11 por el token de Google vencido).
+--   select cron.unschedule('refresh-comercial'); select cron.unschedule('sync-meta');
+--   select cron.unschedule('sync-ghl-deep');     select cron.unschedule('tracker-read');
+-- Nuevo: refresh-antes-seguimientos (57 11 * * *) = refresh_comercial() justo antes de los seguimientos de las 12:00
+-- de comercial-auto (mi_dia lee la foto comercial).
+--
+-- Botón Actualizar:
+--   refresh_now()  → dispara sync-meta (ayer+hoy LA) y sync-ghl (14 días). Si ya hay uno corriendo (< 3 min, sin
+--                    cálculo), devuelve ese inicio (no dispara otro).
+--   trigger sync_runs_refresh_tras_ghl (AFTER UPDATE OF finished_at, source = 'ghl') → private.tr_refresh_tras_ghl():
+--                    si el sync lo pidió el botón, corre refresh_comercial() y marca calculo_at en settings.refresh_estado.
+--   refresh_estado(p_inicio) → progreso {ghl, meta, calculo_at, calculo_error, ultima}.
+--   refresh_comercial(): "delete ... where true" (safeupdate de PostgREST exige WHERE).
+--
+-- Orgánico (funnel 0cd0d81: visitas sin UTM → utm_medium referral/directo, utm_campaign organico):
+--   es_organico_utm(): reconoce medium referral/directo/direct y campaign organico.
+--   org_origen(medium, source): 'ref-<host>' o 'directo' como pieza de respaldo (org_v_contactos, agendas_organicas).
+--   url_param(url, k): ref y landing de la URL de atribución (columnas Referrer y Landing en la tabla de agendas).
+--   org_reporte_base: tipo 'referido' / 'directo'.
+-- Verificado: md5 de v_contact_attribution, report(01-10..28-11) y agendas_calificadas idénticos antes y después.
