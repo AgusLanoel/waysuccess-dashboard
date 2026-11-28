@@ -102,10 +102,7 @@ begin
         'producto', coalesce(producto, 'Sin definir'), 'fuente', fuente, 'tier', tier,
         'cobrado', fecha is not null and fecha <= current_date and monto > 0 and coalesce(estado, 'Cobrada') not in ('Pendiente', 'Vencida', 'Fallida'))
         order by fecha) from pg where todo or closer = yo), '[]'),
-    'proyecciones', case when todo then (select jsonb_object_agg(fila::text, datos) from dash_proyecciones) end,
-    -- Compatibilidad SOLO durante el deploy (el front viejo lee d.tracker): vacío, sin leer tracker_filas. Se quita después del push.
-    'tracker', jsonb_build_object('llamadas', '[]'::jsonb, 'cobros', '[]'::jsonb, 'cierres', '[]'::jsonb, 'geo', '[]'::jsonb, 'sincronizado', null,
-      'proyecciones', case when todo then (select jsonb_object_agg(fila::text, datos) from dash_proyecciones) end)
+    'proyecciones', case when todo then (select jsonb_object_agg(fila::text, datos) from dash_proyecciones) end
   ) into r;
   return r;
 end $function$;
