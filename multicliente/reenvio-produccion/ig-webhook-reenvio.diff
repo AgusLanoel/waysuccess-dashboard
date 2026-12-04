@@ -1,0 +1,50 @@
+PREPARADO, NO DESPLEGADO (04-12-2026). Cambio para el ig-webhook de PRODUCCIÓN (iqiyhlcqnxwtdhmmrlsp, versión desplegada v16).
+Se aplica recién cuando la cuenta de IG de Javi (u otro cliente) esté conectada en mcnmchsylkchtkdzuluo y con OK del dueño.
+
+Por qué: la app JessiK Ai tiene UNA sola URL de webhook (el ig-webhook de iqiyhl). Los eventos de cuentas que no son
+waysuccess_ (17841440091537738) se reenvían tal cual (body crudo + X-Hub-Signature-256) al ig-webhook multi-cliente; misma app
+= mismo secreto, así que la firma sigue siendo válida allá. Además, producción deja de procesar esas entradas (hoy, si llegara
+un comentario de otra cuenta, se guardaría como lead de WaySuccess y se intentaría responder con el token de WaySuccess).
+
+Detalles:
+- Reenvía solo si la firma ya es válida (no se reenvía basura) y si hay al menos una entrada de otra cuenta.
+- El reenvío va en segundo plano (EdgeRuntime.waitUntil) para contestar a Meta enseguida; timeout 15 s; resultado en org_webhook_log
+  (fuente "instagram-reenvio"). Si el destino falla, Meta NO reintenta (ya recibió 200): queda el log para revisar.
+- Producción procesa solo las entradas de su cuenta (j.entry filtrado). Un lote mixto se reenvía entero: el destino ignora la
+  entrada de waysuccess_ porque no hay cliente con ese id (queda en su private.log_sistema).
+- Secreto opcional en iqiyhl: MULTICLIENTE_WEBHOOK_URL (por defecto la URL de abajo). Para apagar el reenvío sin redeploy:
+  MULTICLIENTE_WEBHOOK_URL=off.
+
+--- ig-webhook/index.ts (v16 desplegado)
++++ ig-webhook/index.ts (v17 propuesto)
+@@ const IG_ID = (Deno.env.get("IG_USER_ID") ?? "17841440091537738").trim();
+ const IG_ID = (Deno.env.get("IG_USER_ID") ?? "17841440091537738").trim();
++// 04-12: cuentas de clientes de la agencia → ig-webhook multi-cliente (proyecto mcnmchsylkchtkdzuluo)
++const REENVIO = (Deno.env.get("MULTICLIENTE_WEBHOOK_URL") ?? "https://mcnmchsylkchtkdzuluo.supabase.co/functions/v1/ig-webhook").trim();
+ const enc = new TextEncoder();
+@@ Deno.serve(async (req) => {
+   const body = await req.text();
+   const ok = await firmaOk(req, body);
+   let j: any = null; try { j = JSON.parse(body); } catch { /* */ }
+   if (!ok) { await sb.from("org_webhook_log").insert({ fuente: "instagram", ok: false, detalle: SECRETS.length ? "firma no coincide" : "falta IG_APP_SECRET", payload: j }); return new Response("firma", { status: 401 }); }
++  // 04-12: entradas de otras cuentas de IG → reenvío del body crudo con su firma; acá solo se procesa la cuenta propia
++  const ajenas = (j?.entry ?? []).filter((e: any) => String(e.id ?? "") !== IG_ID);
++  if (ajenas.length) {
++    if (REENVIO && REENVIO !== "off") {
++      const tarea = fetch(REENVIO, { method: "POST", headers: { "Content-Type": "application/json", "X-Hub-Signature-256": req.headers.get("x-hub-signature-256") ?? "", "X-Reenviado-Por": "iqiyhl" }, body, signal: AbortSignal.timeout(15000) })
++        .then(async (r) => { await sb.from("org_webhook_log").insert({ fuente: "instagram-reenvio", ok: r.ok, detalle: `cuentas ${ajenas.map((e: any) => e.id).join(",")} → ${r.status}`.slice(0, 200) }); })
++        .catch(async (e) => { await sb.from("org_webhook_log").insert({ fuente: "instagram-reenvio", ok: false, detalle: String(e).slice(0, 200) }); });
++      // @ts-ignore EdgeRuntime existe en Supabase Edge Functions
++      if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(tarea); else await tarea;
++    }
++    j = { ...j, entry: (j?.entry ?? []).filter((e: any) => String(e.id ?? "") === IG_ID) };
++    if (!j.entry.length) return new Response("EVENT_RECEIVED");
++  }
+   try { const c = await procesar(j); await frenoOk(sb); await sb.from("org_webhook_log").insert({ fuente: "instagram", ok: true, detalle: `cuentas ${c.join(",")}`.slice(0, 80) }); }
+
+Cómo probarlo después de desplegar (sin mandar nada a nadie):
+1) select fuente, ok, detalle, recibido_at from org_webhook_log where fuente like 'instagram%' order by id desc limit 10;  (iqiyhl)
+2) En mcnmchsylkchtkdzuluo: select fuente, ok, detalle from org_webhook_log where fuente='instagram' order by id desc limit 5;
+   y select * from private.log_sistema order by id desc limit 5; (firma, cuenta sin cliente)
+3) Un comentario de prueba en un post de la cuenta conectada debe crear org_leads/org_toques con su cliente_id en el destino
+   y NADA nuevo en org_leads de iqiyhl.
