@@ -157,7 +157,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
         ))}
       </section>
 
-      {/* 04-12-2026: barra de meta del mes (Proyecciones), se refresca sola cada minuto */}
+      {/* 04-12-2026: barra de meta del mes (Proyecciones), se actualiza con el botón Actualizar */}
       <MetaAdsMes reloadKey={reloadKey} />
 
       {/* 01-11-2026: la lista de agendas calificadas reemplaza los gráficos de inversión/agendas por día */}

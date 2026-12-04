@@ -6,6 +6,7 @@ import { OrganicoIG, nombrePiezaIG, type PiezaIG } from "./OrganicoIG";
 import { OrganicoFormatos, type ComentF } from "./OrganicoFormatos";
 import { OrganicoAutomatizaciones } from "./OrganicoAutomatizaciones";
 import { AgendasCalificadas } from "../AgendasCalificadas";
+import { MetaOrganicoMes } from "../MetaAdsMes";
 
 // Pestaña Orgánico (26-11, solo owners): el "Ads Manager" del contenido. Qué pieza (reel, carrusel, historia, bio,
 // automatización de ManyChat) trajo cada contacto, agenda, asistencia y venta. Se arma con los UTM que GHL guarda en
@@ -178,6 +179,9 @@ export function Organico({ from, to, reloadKey }: { from: string; to: string; re
           </div>
         </section>
       </div>
+
+      {/* 04-12: barra de meta del mes, se actualiza con el botón Actualizar */}
+      <MetaOrganicoMes reloadKey={reloadKey} />
 
       {/* 28-11 (dueño): la misma lista de Ads, solo con las agendas orgánicas del período + la pieza atribuida */}
       <AgendasCalificadas from={from} to={to} reloadKey={reloadKey} origen="organico" nombrePieza={nombrePieza}

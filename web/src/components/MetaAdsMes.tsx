@@ -4,17 +4,17 @@ import { iso, money, money0, num } from "../lib/format";
 
 // Metas de ads del mes, copiadas de Proyecciones (artifact 1kQNgGyS…#marketing, doc area_marketing/AAAA-MM).
 // Semanas: S1 = 1–7, S2 = 8–14, S3 = 15–21, S4 = 22–28, S5 = 29 al fin de mes. Si cambian las proyecciones, cambiar acá.
-interface MetaMes { dfy: number[]; jessik: number[]; inversion: number[]; cpa: number }
+interface MetaMes { dfy: number[]; jessik: number[]; inversion: number[]; cpa: number; organico: number[] }
 const METAS: Record<string, MetaMes> = {
   "2026-12": {
     dfy: [21, 23, 23, 21, 11],
     jessik: [27, 30, 30, 27, 14],
     inversion: [5200, 5900, 5900, 5200, 2800],
     cpa: 110,
+    organico: [12, 15, 15, 12, 6], // mínimo 60, 2 por día
   },
 };
 
-const REFRESCO_MS = 60_000;
 const sum = (a: number[]) => a.reduce((t, x) => t + x, 0);
 
 // Cuánto de la meta del mes debería estar hecho ahora, repartido por semana y dentro de la semana por tiempo transcurrido
@@ -76,8 +76,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
       setAct(t);
     };
     cargar();
-    const id = setInterval(cargar, REFRESCO_MS);
-    return () => { vivo = false; clearInterval(id); };
+    return () => { vivo = false; };
   }, [mes, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!meta) return null;
@@ -96,7 +95,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
       <div className="meta-cab">
         <h2 className="section-title">Meta de {nombreMes} · Ads</h2>
         <span className="muted">
-          {act ? <><span className="live" title="Se actualiza cada minuto" /> {act.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</> : "Cargando…"}
+          {act ? <><span className="live" title="Se actualiza con el botón Actualizar" /> {act.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</> : "Cargando…"}
         </span>
       </div>
       <Barra
@@ -114,6 +113,57 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
         ritmo={esperado(meta.inversion, ahora)}
         fmt={(n) => money0(n)}
         detalle={`Costo por calificada ${cpa == null ? "—" : money(cpa)} · meta ≤ ${money(meta.cpa)}`}
+      />
+    </section>
+  );
+}
+
+// 04-12: misma barra para Orgánico. Agendas = calificadas (DFY o JessiK) con la misma regla que la tarjeta "Agendas" de Orgánico (org_base).
+export function MetaOrganicoMes({ reloadKey }: { reloadKey: number }) {
+  const [ahora, setAhora] = useState(() => new Date());
+  const [agendas, setAgendas] = useState<number | null>(null);
+  const [act, setAct] = useState<Date | null>(null);
+  const mes = iso(ahora).slice(0, 7);
+  const meta = METAS[mes];
+
+  useEffect(() => {
+    if (!meta) return;
+    let vivo = true;
+    const cargar = async () => {
+      const t = new Date();
+      const r = await rpcReintento<{ agendo: boolean }[]>("org_base", { desde: iso(new Date(t.getFullYear(), t.getMonth(), 1)), hasta: iso(t) });
+      if (!vivo || r.error) return;
+      setAgendas((r.data ?? []).filter((x) => x.agendo).length);
+      setAhora(t);
+      setAct(t);
+    };
+    cargar();
+    return () => { vivo = false; };
+  }, [mes, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!meta) return null;
+  const metaOrg = sum(meta.organico);
+  const real = agendas ?? 0;
+  const finMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
+  const diasRest = Math.max(1, finMes - ahora.getDate() + 1);
+  const faltan = Math.max(0, metaOrg - real);
+  const hoyDia = ahora.getDate();
+
+  return (
+    <section className="card meta-mes" aria-busy={agendas == null}>
+      <div className="meta-cab">
+        <h2 className="section-title">Meta de {ahora.toLocaleString("es", { month: "long" })} · Orgánico</h2>
+        <span className="muted">
+          {act ? <><span className="live" title="Se actualiza con el botón Actualizar" /> {act.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</> : "Cargando…"}
+        </span>
+      </div>
+      <Barra
+        titulo="Agendas calificadas orgánicas"
+        real={real}
+        meta={metaOrg}
+        ritmo={esperado(meta.organico, ahora)}
+        fmt={(n) => num(Math.round(n))}
+        detalle={`Promedio ${(real / hoyDia).toFixed(1)}/día (mínimo 2) · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
       />
     </section>
   );
