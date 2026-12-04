@@ -473,3 +473,22 @@ tr.detalle .timeline { display: flex; flex-direction: column; align-items: stret
   .auto-embudo .funnel-rate { display: block; font-size: 11px; }
   .ae-kpis b { font-size: 15px; }
 }
+
+/* 04-12 Meta del mes en Ads */
+.meta-mes { padding: 14px 16px; display: grid; gap: 14px; }
+.meta-mes[aria-busy="true"] { opacity: 0.6; }
+.meta-cab { display: flex; justify-content: space-between; align-items: center; }
+.meta-cab .muted { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.meta-barra { display: grid; gap: 6px; }
+.meta-fila { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.meta-titulo { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.meta-num { font-size: 13px; color: var(--text-2); }
+.meta-num b { color: var(--text); font-size: 15px; }
+.meta-pista { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); overflow: visible; }
+.meta-relleno { height: 100%; border-radius: 6px; transition: width 0.6s ease; }
+.meta-relleno.ok { background: var(--good); }
+.meta-relleno.atras { background: var(--series-2); }
+.meta-ritmo { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); border-radius: 1px; transform: translateX(-1px); }
+.meta-sub { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.meta-sub .ok { color: var(--good); }
+.meta-sub .atras { color: var(--series-2); }

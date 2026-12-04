@@ -3,6 +3,7 @@ import { type CierreRow, type Level, type ReportRow, type SyncRow } from "../../
 import { rpcReintento } from "../../lib/supabase";
 import { costPer, money, num, pct, ratio } from "../../lib/format";
 import { AgendasCalificadas } from "../AgendasCalificadas";
+import { MetaAdsMes } from "../MetaAdsMes";
 
 // Pestaña Ads (solo owners; la base también lo bloquea). Lógica sin cambios respecto de la versión anterior.
 const LEVELS: [Level, string][] = [
@@ -155,6 +156,9 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
           </div>
         ))}
       </section>
+
+      {/* 04-12-2026: barra de meta del mes (Proyecciones), se refresca sola cada minuto */}
+      <MetaAdsMes reloadKey={reloadKey} />
 
       {/* 01-11-2026: la lista de agendas calificadas reemplaza los gráficos de inversión/agendas por día */}
       <button className="link desplegable" onClick={() => setVerAgendas(!verAgendas)}>{verAgendas ? "▾" : "▸"} Lista de agendas calificadas</button>
