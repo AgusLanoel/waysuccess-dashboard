@@ -22,6 +22,8 @@ interface Row {
   utm_content: string | null;
   timezone: string | null;
   pieza?: string | null;
+  /** 07-12: último toque = la pieza con la que agendó */
+  pieza_ultima?: string | null;
   ref?: string | null;
   landing?: string | null;
 }
@@ -89,10 +91,13 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
 
   const cols = useMemo<Col[]>(() => {
     if (!org) return COLS;
-    const pieza: Col = ["Pieza", (r) => (r.pieza ? (nombrePieza ? nombrePieza(r.pieza) : r.pieza) : "—"), "name"];
+    // 07-12 (dueño): la pieza se separa en primer toque (cómo nos conoció) y último toque (de dónde viene la agenda).
+    const nom = (id?: string | null) => (id ? (nombrePieza ? nombrePieza(id) : id) : "—");
+    const ultima: Col = ["Agendó desde", (r) => nom(r.pieza_ultima ?? r.pieza), "name"];
+    const primera: Col = ["Primer toque", (r) => nom(r.pieza), "name"];
     const dec = (v?: string | null) => { if (!v) return "—"; try { return decodeURIComponent(v); } catch { return v; } };
     const extra: Col[] = [["Referrer", (r) => dec(r.ref), "long"], ["Landing", (r) => dec(r.landing), "long"]];
-    return [...COLS.slice(0, 3), pieza, ...COLS.slice(3), ...extra];
+    return [...COLS.slice(0, 3), ultima, primera, ...COLS.slice(3), ...extra];
   }, [org, nombrePieza]);
 
   const visible = useMemo(() => {
@@ -134,7 +139,8 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
                 {cols.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
                     {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
-                      : l === "Pieza" && r.pieza && celdaPieza ? celdaPieza(r.pieza)
+                      : l === "Agendó desde" && (r.pieza_ultima ?? r.pieza) && celdaPieza ? celdaPieza((r.pieza_ultima ?? r.pieza)!)
+                      : l === "Primer toque" && r.pieza && celdaPieza ? celdaPieza(r.pieza)
                       : get(r)}
                   </td>
                 ))}
