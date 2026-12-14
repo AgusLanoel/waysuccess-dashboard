@@ -13,6 +13,7 @@ import { Cobranza } from "./components/tabs/Cobranza";
 import { Ads } from "./components/tabs/Ads";
 import { Organico } from "./components/tabs/Organico";
 import { CentroComercial } from "./components/CentroComercial";
+import { Hub, type DashTab } from "./hub/Hub";
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -22,7 +23,51 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   if (session === undefined) return <div className="center muted">Cargando…</div>;
-  return session ? <Dashboard email={session.user.email ?? ""} /> : <Login />;
+  return session ? <Shell email={session.user.email ?? ""} /> : <Login />;
+}
+
+// ───────── Cáscara: Hub (portada) ↔ Dashboard (herramienta) ─────────
+// La portada es el WaySuccess Hub por áreas. "Abrir →" de un área entra al dashboard en la pestaña que corresponde.
+function Shell({ email }: { email: string }) {
+  const [vista, setVista] = useState<"hub" | "dash">("hub");
+  const [dashTab, setDashTab] = useState<Tab | undefined>(undefined);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [actualizando, setActualizando] = useState(false);
+  const [ultima, setUltima] = useState<string | null>(null);
+  const [from, to] = useMemo(() => rangeFor("month"), []); // el Hub mira "este mes"
+  const corriendo = useRef(false);
+  useEffect(() => { supabase.rpc("refresh_estado").then(({ data }) => setUltima(((data as { ultima?: string } | null)?.ultima) ?? null)); }, [reloadKey]);
+  const actualizar = useCallback(async () => {
+    if (corriendo.current) return;
+    corriendo.current = true;
+    setActualizando(true);
+    const { data: ini, error } = await supabase.rpc("refresh_now");
+    if (!error && ini) {
+      const tope = Date.now() + 120_000;
+      while (Date.now() < tope) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const { data } = await supabase.rpc("refresh_estado", { p_inicio: ini });
+        const e = (data ?? {}) as { meta?: { at: string | null } | null; calculo_at?: string | null; ultima?: string | null };
+        if (e.ultima) setUltima(e.ultima);
+        if (e.calculo_at && e.meta?.at) break;
+      }
+    }
+    setActualizando(false);
+    corriendo.current = false;
+    setReloadKey((k) => k + 1);
+  }, []);
+  const ultimaTxt = ultima ? new Date(ultima).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+
+  if (vista === "dash")
+    return <Dashboard email={email} initialTab={dashTab} onVolverHub={() => setVista("hub")} />;
+  return (
+    <Hub
+      email={email}
+      from={from} to={to} reloadKey={reloadKey}
+      onActualizar={actualizar} actualizando={actualizando} ultima={ultimaTxt}
+      onOpenDash={(t: DashTab) => { setDashTab(t); setVista("dash"); }}
+    />
+  );
 }
 
 function Login() {
@@ -95,9 +140,9 @@ function leerURL() {
   };
 }
 
-export function Dashboard({ email }: { email: string }) {
+export function Dashboard({ email, initialTab, onVolverHub }: { email: string; initialTab?: Tab; onVolverHub?: () => void }) {
   const ini = useMemo(leerURL, []);
-  const [tab, setTab] = useState<Tab>(ini.tab);
+  const [tab, setTab] = useState<Tab>(initialTab ?? ini.tab);
   const [preset, setPreset] = useState<Preset>(ini.preset);
   const [[from, to], setRange] = useState<[string, string]>([ini.from, ini.to]);
   const [f, setF] = useState<Filtros>(ini.f);
@@ -219,6 +264,7 @@ export function Dashboard({ email }: { email: string }) {
             {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} style={{ "--c": BASE[k], "--c-claro": escala(BASE[k])[3] } as React.CSSProperties} onClick={() => setTab(k)}><i className="punto" />{l}</button>)}
           </nav>
           <span className="barra-user">
+            {onVolverHub && <button className="link" onClick={onVolverHub} title="Volver al Hub de empresa">← Hub</button>}
             <span className="muted" title={`GHL: ${ultima}`}>
               {prog ? `${refreshing ? "Actualizando…" : "Listo"} GHL ${prog.ghl} Meta ${prog.meta} Cálculo ${prog.calc}` : `Actualizado ${ultimaAct ? new Date(ultimaAct).toLocaleString("es", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : ultima}`}
             </span>

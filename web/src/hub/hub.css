@@ -1,0 +1,81 @@
+/* ───────── WaySuccess Hub · tema claro propio (independiente del dashboard oscuro) ───────── */
+.hub {
+  --bg: #f3efe7; --panel: #ffffff; --ink: #1b1b1a; --ink-2: #55524c; --muted: #8a877f;
+  --line: #e4ded2; --blue: #1577b8; --blue-ink: #0f5a8c; --blue-soft: #eaf3fa;
+  --ok: #138a4f; --amber: #b7791f;
+  position: fixed; inset: 0; display: grid; grid-template-columns: 248px 1fr;
+  background: var(--bg); color: var(--ink);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light; overflow: hidden;
+}
+.hub * { box-sizing: border-box; }
+
+/* Barra lateral */
+.hub-side { background: var(--panel); border-right: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; overflow-y: auto; }
+.hub-brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; letter-spacing: -0.01em; }
+.hub-logo { width: 26px; height: 26px; border-radius: 7px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.hub-side-label { margin: 22px 8px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.hub-side nav { display: flex; flex-direction: column; gap: 2px; }
+.hub-side nav button { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; background: none; border: 0; padding: 9px 11px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink-2); }
+.hub-side nav button:hover { background: #f6f3ec; }
+.hub-side nav button.on { background: var(--blue-soft); color: var(--blue-ink); font-weight: 600; }
+.hub-side nav .pt { width: 7px; height: 7px; border-radius: 50%; background: #c9c3b6; flex: none; }
+.hub-side nav button.on .pt { background: var(--blue); }
+.hub-side-foot { margin-top: auto; padding: 14px 8px 2px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+
+/* Columna principal */
+.hub-main { overflow-y: auto; padding: 20px 40px 60px; max-width: 1180px; }
+.hub-top { display: flex; align-items: center; gap: 12px; justify-content: flex-end; font-size: 12.5px; margin-bottom: 18px; color: var(--muted); }
+.hub-user { margin-right: auto; color: var(--ink-2); }
+.hub-link { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }
+.hub-link:disabled { color: var(--muted); cursor: default; }
+.hub-link.mas { display: inline-block; margin-top: 12px; text-decoration: none; font-weight: 600; }
+.hub-muted { color: var(--muted); }
+
+.hub-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
+.hub-h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+.hub-sub { margin: 8px 0 0; font-size: 15px; color: var(--ink-2); max-width: 760px; line-height: 1.5; }
+.hub-lider { display: inline-flex; align-items: center; gap: 9px; margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px 7px 8px; font-size: 13px; font-weight: 600; }
+.hub-lider-ic { width: 24px; height: 24px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; text-transform: uppercase; }
+
+/* Tarjetas azules "Abrir →" */
+.hub-card { display: flex; align-items: center; gap: 16px; background: var(--blue); color: #fff; border-radius: 14px; padding: 18px 20px; margin-top: 18px; box-shadow: 0 10px 24px -14px rgba(21,119,184,0.7); }
+.hub-card-ic { width: 42px; height: 42px; border-radius: 10px; background: rgba(255,255,255,0.18); display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+.hub-card-txt { flex: 1; min-width: 0; }
+.hub-card-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; opacity: 0.85; }
+.hub-card-titulo { font-size: 18px; font-weight: 800; margin-top: 2px; }
+.hub-card-desc { font-size: 13px; opacity: 0.92; margin-top: 3px; line-height: 1.45; }
+.hub-abrir { flex: none; background: #fff; color: var(--blue-ink); border: 0; border-radius: 9px; padding: 9px 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+.hub-abrir.off { background: rgba(255,255,255,0.22); color: #fff; cursor: default; font-weight: 600; }
+
+/* Encabezados de sección */
+.hub-h2 { margin: 30px 0 12px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+.hub-vivo { font-size: 11.5px; font-weight: 600; color: var(--ok); letter-spacing: 0; }
+
+/* Grilla de números en vivo */
+.hub-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.hub-num { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.hub-num-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.hub-num-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
+.hub-num-sub { font-size: 11.5px; color: var(--ink-2); margin-top: 3px; line-height: 1.4; }
+.hub-loading { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+
+/* Vacío / por conectar */
+.hub-vacio { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 20px 22px; margin-top: 14px; }
+.hub-vacio-titulo { font-weight: 700; font-size: 14px; margin-top: 8px; }
+.hub-vacio-txt { font-size: 13px; color: var(--ink-2); margin-top: 4px; max-width: 680px; line-height: 1.5; }
+
+/* Otras herramientas */
+.hub-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.hub-tool { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-height: 92px; }
+.hub-tool-titulo { font-weight: 700; font-size: 14px; margin-top: 8px; }
+.hub-tool-desc { font-size: 12.5px; color: var(--ink-2); margin-top: 4px; line-height: 1.45; }
+.hub-tool-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.hub-tool-chip.cargar { background: #f1ede3; color: var(--amber); }
+.hub-tool-chip.ok { background: #e6f4ec; color: var(--ok); }
+
+@media (max-width: 900px) {
+  .hub { grid-template-columns: 1fr; }
+  .hub-side { display: none; }
+  .hub-main { padding: 18px 20px 48px; }
+}
