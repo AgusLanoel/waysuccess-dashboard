@@ -108,6 +108,22 @@ function primerasAgendas(d: DashDatos) {
   for (const a of [...d.agendas].sort((x, y) => x.fecha.localeCompare(y.fecha))) if (!m.has(a.persona)) m.set(a.persona, a);
   return [...m.values()];
 }
+// Fecha/hora de la SESIÓN por persona = primera llamada no cancelada (inicio real con hora, no la fecha en que reservó).
+// Es la misma "primera llamada" que usa leads() (orden por inicio??fecha). Sirve para saber si la llamada YA ocurrió.
+// Devuelve el `inicio` ISO más temprano entre las llamadas válidas de la persona (null si no hay).
+function sesionPorPersona(d: DashDatos) {
+  const m = new Map<string, string>();
+  for (const l of d.llamadas) {
+    if (["cancelled", "invalid"].includes(l.status)) continue;
+    const s = l.inicio ?? l.fecha;
+    if (!s) continue;
+    const cur = m.get(l.persona);
+    if (!cur || s < cur) m.set(l.persona, s);
+  }
+  return m;
+}
+// Ahora, en ISO completo con hora (para comparar contra inicio de la llamada).
+const AHORA_ISO = () => new Date().toISOString();
 
 // Cobrado mayor que vendido = alerta, no dato válido (regla 4). MRR (vendido 0) no cuenta como alerta.
 export const cobradoInvalido = (o: Opp) => o.valor > 0 && o.cobrado > o.valor;
@@ -136,13 +152,20 @@ export const cobrosSeguimiento = (d: DashDatos, f: Filtros, from: string, to: st
 
 // ───────────────────────── Bloque comercial (16 métricas, orden del Tracker) + cobranza ─────────────────────────
 export interface Bloque {
-  agendas: number; asistencias: number; asistencias_calificadas: number; ofertas: number; llamadas: number;
+  agendas: number; agendas_sesion_pasada: number; agendas_por_venir: number;
+  asistencias: number; asistencias_calificadas: number; ofertas: number; llamadas: number;
   cierres: number; cierres_seguimiento: number; cierres_totales: number; clientes_nuevos: number;
   vendido: number; cobrado: number; cobrado_seguimiento: number; cobrado_total: number; comisiones: number;
 }
 export function bloque(d: DashDatos, f: Filtros, from: string, to: string, sin: Partial<Record<keyof Filtros, true>> = {}, L = leads(d)): Bloque {
   from = from < FECHA_INICIO_DATOS ? FECHA_INICIO_DATOS : from;
   const ag = primerasAgendas(d).filter((a) => enRango(a.fecha, from, to) && pasa(a, f, sin));
+  // Show rate (14-12, decisión Rod/Ale = opción B): asistencias ÷ AGENDAS CUYA SESIÓN YA OCURRIÓ.
+  // agenda.fecha es la fecha de RESERVA; la sesión real = primera llamada no cancelada de la persona (inicio).
+  // Las citas reservadas en el período pero todavía por venir (inicio >= ahora) no bajan el show rate.
+  const ses = sesionPorPersona(d);
+  const ahora = AHORA_ISO();
+  const agPasadas = ag.filter((a) => { const s = ses.get(a.persona); return !!s && s < ahora; });
   const ls = [...L.values()].filter((l) => pasa(l, f, sin));
   const won = ganadas(d).filter((o) => enRango(o.fecha_cierre, from, to) && pasa(o, f, sin));
   const seg = won.filter(esCierreSeguimiento);
@@ -150,6 +173,8 @@ export function bloque(d: DashDatos, f: Filtros, from: string, to: string, sin: 
   const cobSeg = cobrosSeguimiento(d, f, from, to, sin).reduce((t, c) => t + num0(c.monto), 0);
   return {
     agendas: ag.length,
+    agendas_sesion_pasada: agPasadas.length,
+    agendas_por_venir: ag.length - agPasadas.length,
     llamadas: ls.filter((l) => enRango(l.primeraLlamada, from, to)).length,
     asistencias: ls.filter((l) => enRango(l.primeraAsistencia, from, to)).length,
     asistencias_calificadas: ls.filter((l) => l.asistCalificada && enRango(l.primeraAsistencia, from, to)).length,
@@ -167,7 +192,8 @@ export function bloque(d: DashDatos, f: Filtros, from: string, to: string, sin: 
 }
 export const tasa = (a: number, b: number) => (b > 0 ? a / b : null);
 export const derivadas = (b: Bloque) => ({
-  pct_asistencia: tasa(b.asistencias, b.agendas),
+  // % Asistencia = asistencias ÷ agendas cuya sesión YA ocurrió (opción B; las por venir no bajan el show rate).
+  pct_asistencia: tasa(b.asistencias, b.agendas_sesion_pasada),
   pct_asist_calificadas: tasa(b.asistencias_calificadas, b.asistencias),
   pct_ofertas: tasa(b.ofertas, b.asistencias),
   pct_cierre: tasa(b.cierres_totales, b.asistencias),
@@ -179,8 +205,10 @@ export const derivadas = (b: Bloque) => ({
 export type Kind = "n" | "p" | "m";
 export const FILAS_RESUMEN: { label: string; kind: Kind; get: (b: Bloque) => number | null }[] = [
   { label: "Agendas", kind: "n", get: (b) => b.agendas },
+  { label: "Agendas ya ocurridas", kind: "n", get: (b) => b.agendas_sesion_pasada },
+  { label: "Agendas por ocurrir", kind: "n", get: (b) => b.agendas_por_venir },
   { label: "Asistencias", kind: "n", get: (b) => b.asistencias },
-  { label: "% Asistencia", kind: "p", get: (b) => tasa(b.asistencias, b.agendas) },
+  { label: "% Asistencia", kind: "p", get: (b) => tasa(b.asistencias, b.agendas_sesion_pasada) },
   { label: "Asistencias calificadas", kind: "n", get: (b) => b.asistencias_calificadas },
   { label: "% Asistencias calificadas", kind: "p", get: (b) => tasa(b.asistencias_calificadas, b.asistencias) },
   { label: "Ofertas", kind: "n", get: (b) => b.ofertas },

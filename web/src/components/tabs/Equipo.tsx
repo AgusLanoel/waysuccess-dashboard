@@ -35,7 +35,7 @@ function Closers({ d, f, from, to, irASeguimientos }: { d: DashDatos; f: Filtros
           { k: "c", label: "Closer", align: "l", get: (x) => <span className="closer-tono">{x.closer}</span> },
           { k: "ll", label: "Llamadas", get: (x) => <Valor k="n" v={x.llamadas} /> },
           { k: "as", label: "Asistencias", get: (x) => <Valor k="n" v={x.asistencias} /> },
-          { k: "pa", label: "% Asist.", get: (x) => <Valor k="p" v={r(x.asistencias, x.agendas)} />, cls: (x) => ok(r(x.asistencias, x.agendas), obj.pct_asistencia) },
+          { k: "pa", label: "% Asist.", get: (x) => <Valor k="p" v={r(x.asistencias, x.agendas_sesion_pasada)} />, cls: (x) => ok(r(x.asistencias, x.agendas_sesion_pasada), obj.pct_asistencia) },
           { k: "of", label: "Ofertas", get: (x) => <Valor k="n" v={x.ofertas} /> },
           { k: "po", label: "% Oferta", get: (x) => <Valor k="p" v={r(x.ofertas, x.asistencias)} />, cls: (x) => ok(r(x.ofertas, x.asistencias), obj.pct_oferta) },
           { k: "ci", label: "Cierres", get: (x) => <Valor k="n" v={x.cierres} /> },
