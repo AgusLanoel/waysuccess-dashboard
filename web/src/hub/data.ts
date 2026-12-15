@@ -47,27 +47,21 @@ export function useHubData(from: string, to: string, reloadKey: number): HubData
       if (!vivo) return;
       const err = emp.error?.message ?? rep.error?.message ?? null;
 
-      // Comercial: suma de los grupos del período actual (mismas filas que la Vista empresa)
-      const filas = (emp.data ?? []).filter((r) => r.periodo === "actual");
-      const comercial: ComercialKpis | null = filas.length
+      // Comercial: SOLO el grupo "Comercial", que ya es el TOTAL de la empresa.
+      // Los grupos de comercial_empresa se solapan (Comercial=total, Marketing=Ads+Orgánico,
+      // Ads, Orgánico, Referidos, Afiliados): sumarlos triplicaría. Es la misma columna
+      // "Comercial" que muestra la Vista empresa del dashboard viejo.
+      const fc = (emp.data ?? []).find((r) => r.periodo === "actual" && r.grupo === "Comercial");
+      const comercial: ComercialKpis | null = fc
         ? (() => {
-            const s = filas.reduce(
-              (a, r) => ({
-                agendas: a.agendas + Number(r.agendas || 0),
-                asistencias: a.asistencias + Number(r.asistencias || 0),
-                ofertas: a.ofertas + Number(r.ofertas || 0),
-                cierres: a.cierres + Number(r.cierres_totales || 0),
-                vendido: a.vendido + Number(r.vendido || 0),
-                cobrado: a.cobrado + Number(r.cobrado || 0),
-                comisiones: a.comisiones + Number(r.comisiones || 0),
-              }),
-              { agendas: 0, asistencias: 0, ofertas: 0, cierres: 0, vendido: 0, cobrado: 0, comisiones: 0 },
-            );
+            const agendas = Number(fc.agendas || 0), asistencias = Number(fc.asistencias || 0);
+            const ofertas = Number(fc.ofertas || 0), cierres = Number(fc.cierres_totales || 0);
             return {
-              ...s,
-              pctAsistencia: ratio(s.asistencias, s.agendas),
-              pctCierre: ratio(s.cierres, s.asistencias),
-              pctOfertas: ratio(s.ofertas, s.asistencias),
+              agendas, asistencias, ofertas, cierres,
+              vendido: Number(fc.vendido || 0), cobrado: Number(fc.cobrado || 0), comisiones: Number(fc.comisiones || 0),
+              pctAsistencia: ratio(asistencias, agendas),
+              pctCierre: ratio(cierres, asistencias),
+              pctOfertas: ratio(ofertas, asistencias),
             };
           })()
         : null;
