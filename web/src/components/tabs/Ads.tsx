@@ -3,6 +3,7 @@ import { type CierreRow, type Level, type ReportRow, type SyncRow } from "../../
 import { rpcReintento } from "../../lib/supabase";
 import { costPer, money, num, pct, ratio } from "../../lib/format";
 import { AgendasCalificadas } from "../AgendasCalificadas";
+import { AgendasBrutas } from "../AgendasBrutas";
 import { MetaAdsMes } from "../MetaAdsMes";
 
 // Pestaña Ads (solo owners; la base también lo bloquea). Lógica sin cambios respecto de la versión anterior.
@@ -86,6 +87,7 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "spend", dir: -1 });
   const [onlyActive, setOnlyActive] = useState(false);
   const [verAgendas, setVerAgendas] = useState(false);
+  const [verBrutas, setVerBrutas] = useState(false);
   const [show, setShow] = useState<{ pasadas: number; asistencias: number; por_venir: number } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -163,6 +165,10 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
       {/* 01-11-2026: la lista de agendas calificadas reemplaza los gráficos de inversión/agendas por día */}
       <button className="link desplegable" onClick={() => setVerAgendas(!verAgendas)}>{verAgendas ? "▾" : "▸"} Lista de agendas calificadas</button>
       {verAgendas && <AgendasCalificadas from={from} to={to} reloadKey={reloadKey} />}
+
+      {/* 21-12-2026: agendas brutas (todas las pagas, calificadas y no) con motivo y estado. Cerrada por defecto. */}
+      <button className="link desplegable" onClick={() => setVerBrutas(!verBrutas)}>{verBrutas ? "▾" : "▸"} Agendas brutas (todas, con motivo)</button>
+      {verBrutas && <AgendasBrutas from={from} to={to} reloadKey={reloadKey} />}
 
       <section className="card table-card">
         <div className="table-head">
