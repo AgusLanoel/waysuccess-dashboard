@@ -244,6 +244,7 @@ table.agendas th.name, table.agendas td.name { min-width: 160px; font-weight: 60
 .t-dfy { color: #30a46c; }
 .t-jessik { color: #3b82f6; }
 .t-nocal { color: var(--muted, #8b8b8b); }
+.t-reagenda { color: #d97706; }
 .agendas-ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .agendas-pieza a { font-weight: 400; font-size: 12px; }
 

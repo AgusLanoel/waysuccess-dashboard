@@ -21,6 +21,8 @@ interface Row {
   utm_campaign: string | null;
   utm_content: string | null;
   timezone: string | null;
+  /** 23-12 (solo Ads): cita nueva de un contacto que ya tenía cita previa. Cuenta igual, se marca. */
+  reagenda?: boolean;
   pieza?: string | null;
   /** 07-12: último toque = la pieza con la que agendó */
   pieza_ultima?: string | null;
@@ -90,7 +92,8 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
   }, [from, to, reloadKey, org, todas]);
 
   const cols = useMemo<Col[]>(() => {
-    if (!org) return COLS;
+    // 23-12 (solo Ads): columna "Reagenda" (cita nueva de alguien que ya tenía cita; cuenta igual).
+    if (!org) return [...COLS.slice(0, 3), ["Reagenda", (r) => (r.reagenda ? "Reagenda" : "—")] as Col, ...COLS.slice(3)];
     // 07-12 (dueño): la pieza se separa en primer toque (cómo nos conoció) y último toque (de dónde viene la agenda).
     const nom = (id?: string | null) => (id ? (nombrePieza ? nombrePieza(id) : id) : "—");
     const ultima: Col = ["Agendó desde", (r) => nom(r.pieza_ultima ?? r.pieza), "name"];
@@ -108,6 +111,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
   const dfy = rows.filter((r) => r.tipo === "DFY").length;
   const jessik = rows.filter((r) => r.tipo === "JessiK").length;
   const nocal = rows.length - dfy - jessik;
+  const reagendas = rows.filter((r) => r.reagenda).length;
 
   return (
     <section className="card table-card agendas-card" aria-busy={loading}>
@@ -115,7 +119,7 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
         <div className="agendas-title">
           <span className="chart-title">{org && todas ? "Agendas orgánicas" : org ? "Agendas calificadas orgánicas" : "Agendas calificadas"}</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}</span>
+          <span className="muted small">{dfy} DFY · {jessik} JessiK{org && todas ? ` · ${nocal} no calificadas` : ""}{!org && reagendas ? ` · ${reagendas} reagendas` : ""}</span>
         </div>
         <div className="agendas-ctrl">
           {org && (
@@ -135,10 +139,11 @@ export function AgendasCalificadas({ from, to, reloadKey, origen = "ads", nombre
           </thead>
           <tbody>
             {visible.map((r) => (
-              <tr key={r.contact_id}>
+              <tr key={`${r.contact_id}-${r.agendada_at}`}>
                 {cols.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
                     {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
+                      : l === "Reagenda" ? (r.reagenda ? <span className="tipo t-reagenda">Reagenda</span> : "—")
                       : l === "Agendó desde" && (r.pieza_ultima ?? r.pieza) && celdaPieza ? celdaPieza((r.pieza_ultima ?? r.pieza)!)
                       : l === "Primer toque" && r.pieza && celdaPieza ? celdaPieza(r.pieza)
                       : get(r)}

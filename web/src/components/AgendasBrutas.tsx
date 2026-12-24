@@ -12,6 +12,8 @@ interface Row {
   estado: string | null;
   tipo: "DFY" | "JessiK" | "No calificada";
   motivo: string | null;
+  /** 23-12: cita nueva de un contacto que ya tenía una cita previa. Cuenta igual, se marca. */
+  reagenda?: boolean;
   nombre: string | null;
   email: string | null;
   phone: string | null;
@@ -33,6 +35,7 @@ const COLS: Col[] = [
   ["Agendó", (r) => fecha(r.agendada_at)],
   ["Nombre", (r) => r.nombre ?? "—", "name"],
   ["Tipo", (r) => r.tipo],
+  ["Reagenda", (r) => (r.reagenda ? "Reagenda" : "—")],
   ["Motivo", (r) => r.motivo ?? "—", "long"],
   ["Estado", (r) => r.estado ?? "—"],
   ["Llamada", (r) => fecha(r.llamada_at)],
@@ -77,6 +80,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
 
   const calificadas = rows.filter((r) => r.motivo === "Calificada").length;
   const noCalif = rows.length - calificadas;
+  const reagendas = rows.filter((r) => r.reagenda).length;
 
   return (
     <section className="card table-card agendas-card" aria-busy={loading}>
@@ -84,7 +88,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
         <div className="agendas-title">
           <span className="chart-title">Agendas brutas</span>
           <span className="count-pill">{rows.length}</span>
-          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas</span>
+          <span className="muted small">{calificadas} calificadas · {noCalif} no calificadas · {reagendas} reagendas</span>
         </div>
         <div className="agendas-ctrl">
           <label className="check">
@@ -106,6 +110,7 @@ export function AgendasBrutas({ from, to, reloadKey }: { from: string; to: strin
                 {COLS.map(([l, get, cls]) => (
                   <td key={l} className={cls} title={cls === "long" ? get(r) : undefined}>
                     {l === "Tipo" ? <span className={`tipo ${TIPO_CLS[r.tipo] ?? ""}`}>{r.tipo}</span>
+                      : l === "Reagenda" ? (r.reagenda ? <span className="tipo t-reagenda">Reagenda</span> : "—")
                       : l === "Email" && r.email ? <a href={`mailto:${r.email}`}>{r.email}</a>
                       : get(r)}
                   </td>
