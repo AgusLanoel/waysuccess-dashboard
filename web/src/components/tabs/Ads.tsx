@@ -70,10 +70,11 @@ function sumRows(rows: ReportRow[]): ReportRow {
     entity_id: "total", entity_name: "Total", parent_name: null, status: null, thumbnail_url: null,
     spend: 0, impressions: 0, clicks: 0, link_clicks: 0, landing_page_views: 0, meta_schedules: 0,
     agendas: 0, calificadas: 0, calificadas_jessik: 0, asistencias: 0, ofertas: 0, cierres: 0, vendido: 0, cobrado: 0,
+    agendas_reag: 0, calificadas_reag: 0, calificadas_jessik_reag: 0,
   };
   for (const r of rows)
-    for (const k of ["spend", "impressions", "clicks", "link_clicks", "landing_page_views", "meta_schedules", "agendas", "calificadas", "calificadas_jessik", "asistencias", "ofertas", "cierres", "vendido", "cobrado"] as const)
-      z[k] += Number(r[k]) || 0;
+    for (const k of ["spend", "impressions", "clicks", "link_clicks", "landing_page_views", "meta_schedules", "agendas", "calificadas", "calificadas_jessik", "asistencias", "ofertas", "cierres", "vendido", "cobrado", "agendas_reag", "calificadas_reag", "calificadas_jessik_reag"] as const)
+      (z[k] as number) += Number(r[k]) || 0;
   return z;
 }
 
@@ -132,10 +133,15 @@ export function Ads({ from, to, reloadKey }: { from: string; to: string; reloadK
     [cierres],
   );
 
+  // 23-12: split nuevas vs reagendas (las reagendas cuentan en el total, solo se marcan)
+  const agReag = total.agendas_reag ?? 0;
+  const calReag = (total.calificadas_reag ?? 0) + (total.calificadas_jessik_reag ?? 0);
+  const split = (tot: number, reag: number) => (reag > 0 ? ` · ${num(tot - reag)} nuevas · ${num(reag)} reag` : "");
+
   const kpis: [string, string, string?][] = [
     ["Inversión", money(total.spend)],
-    ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} c/u`],
-    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas`],
+    ["Agendas", num(total.agendas), `${money(costPer(total.spend, total.agendas))} c/u${split(total.agendas, agReag)}`],
+    ["Agendas calificadas", num(calif(total)), `${money(costPer(total.spend, calif(total)))} por agenda calificada · ${pct(ratio(calif(total), total.agendas), 0)} de las agendas${split(calif(total), calReag)}`],
     ["Asistencias", num(total.asistencias), show
       ? `Show rate ${pct(ratio(show.asistencias, show.pasadas), 0)} · ${num(show.asistencias)} de ${num(show.pasadas)} llamadas que ya pasaron · ${num(show.por_venir)} por venir`
       : undefined],

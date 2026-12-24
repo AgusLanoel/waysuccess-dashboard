@@ -53,7 +53,7 @@ function Barra({ titulo, real, meta, ritmo, fmt, detalle }: { titulo: string; re
 
 export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
   const [ahora, setAhora] = useState(() => new Date());
-  const [row, setRow] = useState<{ spend: number; dfy: number; jessik: number } | null>(null);
+  const [row, setRow] = useState<{ spend: number; dfy: number; jessik: number; reag: number } | null>(null);
   const [act, setAct] = useState<Date | null>(null);
   const mes = iso(ahora).slice(0, 7);
   const meta = METAS[mes];
@@ -71,6 +71,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
         spend: rows.reduce((s, x) => s + (Number(x.spend) || 0), 0),
         dfy: rows.reduce((s, x) => s + (Number(x.calificadas) || 0), 0),
         jessik: rows.reduce((s, x) => s + (Number(x.calificadas_jessik) || 0), 0),
+        reag: rows.reduce((s, x) => s + (Number(x.calificadas_reag) || 0) + (Number(x.calificadas_jessik_reag) || 0), 0),
       });
       setAhora(t);
       setAct(t);
@@ -89,6 +90,10 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
   const diasRest = Math.max(1, finMes - ahora.getDate() + 1);
   const faltan = Math.max(0, metaCalif - calif);
   const nombreMes = ahora.toLocaleString("es", { month: "long" });
+  // 23-12: split nuevas vs reagendas (las reagendas cuentan en el total)
+  const reag = row?.reag ?? 0;
+  const nuevas = calif - reag;
+  const pctNuevas = metaCalif > 0 ? Math.round((nuevas / metaCalif) * 100) : 0;
 
   return (
     <section className="card meta-mes" aria-busy={!row}>
@@ -104,7 +109,7 @@ export function MetaAdsMes({ reloadKey }: { reloadKey: number }) {
         meta={metaCalif}
         ritmo={esperado(meta.dfy, ahora) + esperado(meta.jessik, ahora)}
         fmt={(n) => num(Math.round(n))}
-        detalle={`DFY ${num(row?.dfy ?? 0)}/${sum(meta.dfy)} · JessiK ${num(row?.jessik ?? 0)}/${sum(meta.jessik)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
+        detalle={`${num(nuevas)} nuevas + ${num(reag)} reagendas · solo nuevas ${num(nuevas)}/${num(metaCalif)} = ${pctNuevas}% · DFY ${num(row?.dfy ?? 0)}/${sum(meta.dfy)} · JessiK ${num(row?.jessik ?? 0)}/${sum(meta.jessik)} · faltan ${num(faltan)} en ${diasRest} días → ${(faltan / diasRest).toFixed(1)}/día`}
       />
       <Barra
         titulo="Inversión"

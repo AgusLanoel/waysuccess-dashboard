@@ -43,6 +43,10 @@ export interface ReportRow {
   cierres: number;
   vendido: number;
   cobrado: number;
+  /** 23-12: cuántas de las agendas/calificadas son reagendas (cita nueva de alguien con cita previa). */
+  agendas_reag?: number;
+  calificadas_reag?: number;
+  calificadas_jessik_reag?: number;
 }
 
 export interface DailyRow {
